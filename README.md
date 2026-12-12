@@ -8,7 +8,7 @@
 
 | 项 | 值 |
 |---|---|
-| 仓库 HEAD | `984d98f` |
+| 固件构建提交 | `984d98f`（文档提交不含编译，HEAD 会继续前进） |
 | 最近整编 | run `48815515533`，YES / NO 双 success |
 | WiFi 变体产物 | sysupgrade **34.3 MB**、initramfs 36.0 MB、249 个包 |
 | NoWiFi 变体产物 | sysupgrade **31.6 MB**、initramfs 33.0 MB、235 个包 |
