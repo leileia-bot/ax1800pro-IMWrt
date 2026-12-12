@@ -104,3 +104,13 @@
 - **依赖处理**：上游 `go.mod` 只有 `module/go/toolchain` 三行，**无第三方依赖**，`GOPROXY=off` 也能编；`toolchain go1.27.4` 在 `Build/Prepare` 里 sed 掉，交给 OpenWrt 自带 golang 直编（本地已用 Go 1.24.6 交叉验证 aarch64 静态产物 8.2MB）。
 - **内核一并入固件**：新增 `package/daestudio-runtime`，取 daeuniverse 官方 `dae-linux-arm64.zip` v2.1.3（sha256 `b2c2bf25…2e1073c`，内含 `dae-linux-arm64` 34MB + `geoip.dat` 23MB + `geosite.dat` 2.3MB），装 `/usr/bin/dae`、`/usr/share/dae/*.dat`、`/etc/init.d/dae`（procd，缺 `/etc/dae/config.dae` 或无 BTF 时静默不启动）与 `/etc/config/dae`。本机已刷 2G 大分区，全量入镜像，不再依赖面板联网自举。
 - **底座 kmod**：`kmod-tun`、`kmod-nft-tproxy`、`kmod-sched-bpf`、`kmod-veth` 维持 `=y`，正好是 dae 数据面需要的四项。
+
+## 十二、第九轮变更：README 按现状重梳理
+
+- **起因**：连续几轮改主题（MaoFan → Argon → Vantage）、换代理栈（daede/OpenClash → 全删 → DaeStudio）、放大分区后，README 里「分区」「代理栈」「已知项」几处口径已和产物不一致，按实际产物重写一遍。
+- **新增「当前快照」段**：HEAD `984d98f`、run `48815515533`、YES 34.3MB/249 包、NO 31.6MB/235 包、内核 6.18.66、主题与面板版本，读文档第一屏就能对上号。
+- **分区口径修正**：原来写「可用空间由 eMMC 分区表决定 / PARTSIZE 不可见」，实际已刷 2G 大分区，改为「内核槽 12M 补丁 + rootfs squashfs + 2G 大分区，体积不受原厂分区表限制」，这也是 dae 运行时（63MB 解压）能全量入镜像的前提。
+- **代理栈一节重写**：三类包（daed-next / luci-app-daed-next / daestudio-runtime）各自的落点、运行期依赖（curl + libcurl4 / ca-bundle / cgi-io）、以及 dae 服务的静默条件（缺 `/etc/dae/config.dae` 或无 BTF 不启动）写清楚，替换掉此前 daede + OpenClash 的描述。
+- **新增「刷机与首次使用」**：产物形态（无 factory.bin）、不勾保留配置的理由、root 密码 / 无线 / 面板三步、面板日志与端口暴露边界。
+- **「已知项」补本轮踩的坑**：apk 数据库锁的判别顺序（先看进程，别急着删锁）、zip 包 `PKG_UNPACK` 必须带文件路径、`daed-next` 的 `toolchain` 行处理与 Go ≥1.24 前提。
+- **删除过时条目**：argon 的 `luci.mk` 打包说明、MaoFan 相关描述、27776k 镜像槽限制的说法。
