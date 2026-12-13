@@ -8,12 +8,12 @@
 
 | 项 | 值 |
 |---|---|
-| 固件构建提交 | `5772d90`（文档提交不含编译，HEAD 会继续前进） |
-| 最近整编 | run `49110619255`，YES / NO 双 success |
-| WiFi 变体产物 | sysupgrade **35.2 MB**、initramfs 36.6 MB、254 个包 |
-| NoWiFi 变体产物 | sysupgrade **32.4 MB**、initramfs 33.6 MB、240 个包 |
+| 固件构建提交 | `984d98f`（文档提交不含编译，HEAD 会继续前进） |
+| 最近整编 | run `48815515533`，YES / NO 双 success |
+| WiFi 变体产物 | sysupgrade **34.3 MB**、initramfs 36.0 MB、249 个包 |
+| NoWiFi 变体产物 | sysupgrade **31.6 MB**、initramfs 33.0 MB、235 个包 |
 | 主题 | Vantage v1.3.3（首启即生效，bootstrap 留作回退） |
-| 代理栈 | **honk v0.1.0-beta.7**（Rust eBPF 数据面）+ 内嵌 doona 面板 `:9527`，静态 musl 二进制全量入镜像 |
+| 代理面板 | DaeStudio（`daed-next` v2.0.9）+ dae v2.1.3 内核与分流库，全量入镜像 |
 
 ## 两套变体
 
@@ -32,10 +32,10 @@
 | 包后端 | apk（APKv3 体系，`apk-openssl` 钉 openssl 后端，剔 mbedtls / wolfssl 变体） |
 | iproute2 | `ip-full` 替换默认 `ip-tiny`（同 PROVIDES=ip，互斥）；`tc` 保持默认 |
 | 主题 | `luci-theme-vantage` v1.3.3，包内 uci-defaults 首装写 `luci.main.mediaurlbase=/luci-static/vantage`，重装不覆盖管理员选择 |
-| 代理 | `honk`（官方 release 静态二进制 `honk-core`，31MB，不在 CI 编 Rust）+ `luci-app-honk` + `luci-lib-daeuniverse`（LuCI「服务 → honk」：开机开关 / 配置编辑器 / 日志）；真实面板是内嵌 doona，走 `:9527` |
+| 代理 | `daed-next`（Go 源码编译面板，`:2023`）+ `luci-app-daed-next`（LuCI 入口 / ubus）+ `daestudio-runtime`（dae v2.1.3 内核 + geoip/geosite + `/etc/init.d/dae`） |
 | 分区 | 内核槽 **12M**（12288k，workflow 打补丁）；rootfs 走 squashfs；**本机已刷 2G 大分区**，镜像体积不受原厂 eMMC 分区表限制 |
 | 内存 | `zram-swap`（默认内存一半，1GB → 512MiB，不写死小值） |
-| BTF | 保留完整调试信息 + `.BTF` 段（`DEBUG_INFO_REDUCED` 必须关）；honk-core 的 eBPF CO-RE 依赖 `/sys/kernel/btf/vmlinux` |
+| BTF | 保留完整调试信息 + `.BTF` 段（`DEBUG_INFO_REDUCED` 必须关）；dae 的 CO-RE 依赖它 |
 | Feeds | 精选 packages / luci / routing；不拉 telephony / video / pon |
 | 诊断底座 | `xdp-sockets-diag`、`inet-diag`、`netlink-diag`；`xdp-sockets-diag` 必须连 `CONFIG_KERNEL_XDP_SOCKETS=y` 一起钉，否则被 defconfig 静默丢弃 |
 
@@ -45,34 +45,32 @@
 - **主题**：`luci-theme-vantage`
 - **包管理**：`luci-app-package-manager`（图形装卸 / 源管理）
 - **代理栈**：
-  - `honk`：`/usr/bin/honk-core`（静态 musl，31MB）、`/etc/init.d/honk`（procd）、`/etc/config/honk`（`enabled` / `config_file` / `store` / `data_dir`）、`/etc/honk/config.dae`（默认全直连 + doona `0.0.0.0:9527`）、`/etc/honk/data/`（状态与 geodata 缓存，sysupgrade 保留）
-  - `luci-app-honk` + `luci-lib-daeuniverse`：「服务 → honk」，开机开关、`config.dae` 高亮编辑、服务日志
-  - geo 数据：`v2ray-geoip` / `v2ray-geosite` 进镜像，`/usr/share/honk/{geoip,geosite}.dat` 软链接指向 `/usr/share/v2ray/`（honk 先查这里；它每天还会自己刷新一份到 data_dir 并优先使用）
-  - 数据面 kmod 全 `=y`：`kmod-veth`、`kmod-sched-core`、`kmod-sched-bpf`、`kmod-nft-core`、`kmod-nft-queue`、`kmod-nfnetlink-queue`、`kmod-nf-conntrack`（外加保留的 `kmod-tun`、`kmod-nft-tproxy`）
-  - 内核选项：`CONFIG_KERNEL_DEBUG_INFO_BTF=y`、`CONFIG_KERNEL_CGROUP_BPF=y`（honk 启动时要往 root cgroup 挂 `sock_ops`，缺了直接拒绝启动）
+  - `daed-next`：`/usr/bin/daed-next`、`/etc/init.d/daed-next`（procd，`:2023`）、`/etc/init.d/daestudio`、`/etc/config/daestudio`
+  - `luci-app-daed-next`：「服务 → DaeStudio 面板」、`/usr/libexec/rpcd/luci.daestudio`、静态资源
+  - `daestudio-runtime`：`/usr/bin/dae`（34MB）、`/usr/share/dae/{geoip,geosite}.dat`（25MB）、`/etc/init.d/dae`、`/etc/config/dae`
+  - 底座 kmod 全 `=y`：`kmod-tun`、`kmod-nft-tproxy`、`kmod-sched-bpf`、`kmod-veth`（`kmod-sched-core`、`kmod-inet-diag` 原本就在）
+  - 运行期依赖已钉：`curl` + `libcurl4`（订阅抓取）、`ca-bundle`（证书）、`cgi-io`（面板上传）
 - **网页终端**：`ttyd`、`luci-app-ttyd`、`luci-i18n-ttyd-zh-cn`
 - **QoS**：`luci-app-sqm`、`sqm-scripts`（纯用户态 + tc + cake + ifb）
 - **命令行工具**：`wget-ssl`、`curl`、`ucode-mod-math`、`flock`、`coreutils`(+`timeout`)、`jsonfilter`、`ca-bundle`、`openssl-util`、`coreutils-base64`
 - **存储 / 内存**：`block-mount`、`usb-storage`(+`uas`)、ext4/vfat/exfat/ntfs3、`e2fsprogs`、`zram-swap`
 
-已移除、不再编进固件的：MaoFan 四件套、`luci-theme-argon`、`luci-app-daede` / `daed`、`luci-app-openclash`、`luci-compat`、**DaeStudio 三件套（`daed-next` / `luci-app-daed-next` / `daestudio-runtime`，含 `dae` 二进制与它自带的 geoip/geosite 副本）**。
+已移除、不再编进固件的：MaoFan 四件套、`luci-theme-argon`、`luci-app-daede` / `daed`、`luci-app-openclash`、`luci-compat`。
 
 ## 刷机与首次使用
 
 - 产物只有 `*squashfs-sysupgrade.bin` 和 `*initramfs-uImage.itb`，**本 target 不产 `factory.bin`**。日常 LuCI 系统 → 备份/升级刷 sysupgrade；救砖走 U-Boot 内存启动 initramfs。
-- 首次刷入大分区镜像建议**不勾保留配置**：代理栈整替换（DaeStudio → honk），旧 `/etc/config` 里的 `daestudio` / `dae` 残留没有意义，`/etc/dae` 也不会再被读取。
+- 首次刷入大分区镜像建议**不勾保留配置**：包结构变化较大（代理栈整替换），旧 `/etc/config` 里的 daed / openclash 残留没有意义。
 - 首次开机后：
   1. 设 root 密码（LuCI 首页黄条或 `passwd`）
   2. 无线 SSID / 密码在「网络 → 无线」；`wifi-default` 已预置首启落参
-  3. 面板：浏览器开 `http://192.168.1.1:9527/`（**必须用 IP**，honk 拒绝 `openwrt.lan` 这类域名），首访创建 doona 管理员账号
-- **honk 使用要点**
-  - 固件里已带齐引擎与 geo 数据，不需要联网自举；默认配置 `lan_interface: br-lan`、`wan_interface: auto`、`fallback: direct`，**没配节点时开不开都不断网**
-  - 开机开关默认 **关**：先 `uci set honk.config.enabled=1 && uci commit honk`，或 LuCI「服务 → honk」打开 Start at boot，再 `/etc/init.d/honk start`
-  - 配置落 `/etc/honk/config.dae`（LuCI 编辑器 / doona 都能改）；`option store 'db'` 可切数据库模式（`honk-core --store db`，配置变成 `honk.db` 里的 revision，之后不再读 `config.dae`）
-  - 运行要求：内核 ≥ 6.12（本机 6.18.66 ✓）、`/sys/kernel/btf/vmlinux` 存在（✓）、bpffs（init 脚本自动 `mount -t bpf`）、cgroup v2 的 `sock_ops` 挂载点（`CONFIG_KERNEL_CGROUP_BPF=y`）
-  - **与 dae 互斥**：dae 与 honk 抢同一套 `dae0` 链路对和 `daens` netns，init 脚本检测到 dae 在跑会拒绝启动；本固件已无 dae
-  - 日志：`logread | grep honk`；起不来看 `/etc/init.d/honk start` 的 stderr（BTF、bpffs、cgroup、内核版本都会明确报）
-  - `:9527` 与 Clash API `:9090` 都只该在 LAN 侧访问，默认防火墙不放行 WAN
+  3. 面板：LuCI「服务 → DaeStudio 面板」，或直接 `http://192.168.1.1:2023`
+- **DaeStudio 使用要点**
+  - 内核已内置，不需要联网自举；面板里选 LAN 网卡 → 导订阅 / 节点 → 保存应用，dae 才会真正起
+  - 配置落 `/etc/dae/config.dae`（面板写）、`/etc/config/daestudio`（面板选项），节点与快照在 `/etc/dae/daed-next`
+  - `/etc/init.d/dae` 在缺配置或无 `/sys/kernel/btf/vmlinux` 时**静默不启动**，不是故障
+  - 日志：`/var/log/dae/dae.log`；面板起不来看 `logread | grep daed-next`
+  - `:2023` 只应在 LAN 侧访问，别在 WAN 上放行
 
 ## 构建入口
 
@@ -128,9 +126,8 @@ Scripts/kmod-*.py                     kmod 五件套：展开 / 闭环 / 反提 
 Scripts/verify-pins.py                钉选包两层落地校验（CI 阻断）
 
 package/luci-theme-vantage            Vantage 主题外壳（本地打包，v1.3.3）
-package/honk                          honk 引擎（官方 release 静态二进制 + 官方 OpenWrt init/config/uci-defaults）
-package/luci-app-honk                 LuCI「服务 → honk」入口（官方包）
-package/luci-lib-daeuniverse         上面那个页面的公共库（官方包：service.js / daeuniverse-pkg / 翻译）
+package/luci-app-daed-next            DaeStudio 面板（daed-next v2.0.9，源码编译）+ LuCI 入口
+package/daestudio-runtime             dae v2.1.3 内核 + geoip/geosite + /etc/init.d/dae（官方 arm64 包）
 
 files/etc/config/fstab                p27 数据盘开机自动挂载（/dev/mmcblk0p27 → /mnt/mmcblk0p27）
 files/etc/init.d/wifi-default         首启无线预置（START=98，no 变体剔除）
@@ -168,8 +165,8 @@ BTF **不预装**：官方脚本按 `uname -r` 装 `vmlinux-btf-<内核版本>`�
 ## 已知项与踩过的坑
 
 - **apk 数据库锁**：`ERROR: Unable to lock database: Resource temporarily unavailable` 通常是另一个 apk 进程在跑（LuCI 软件包页刷新也占锁）。先 `ps w | grep "[a]pk"` 确认；确实卡死才 `kill` + `rm -f /lib/apk/db/lock`，正常情况等它跑完即可。
-- **预编译包的解包**：honk 发行物顶层目录名带 `-aarch64-unknown-linux-musl-full` 后缀，与 `PKG_BUILD_DIR` 不同名，`PKG_UNPACK` 必须 `tar -xzf ... --strip-components=1` 且指定 `-C` 到 build dir，否则 `honk-core` 落在子目录里、install 阶段找不到。
-- **别在 CI 编 honk 源码**：上游 `build.sh` 要 rust 1.100.0 + nightly（eBPF 对象）+ `bpf-linker` + BoringSSL/SQLite 交叉编译，链条太长；官方 `honk` 包因此依赖 `+libstdcpp +vmlinux-btf`。本仓库改用 release 静态 musl full 发行物，零编译依赖，也不需要 `libstdcpp` / `vmlinux-btf`。
+- **zip 包解包**：`PKG_UNPACK` 必须带文件路径（`unzip -o -q $(DL_DIR)/$(PKG_SOURCE) -d $(PKG_BUILD_DIR)`）；只写 `-d` 会让 unzip 无输入、报 Usage 退 10。
+- **Go 包与 toolchain 行**：`daed-next` 上游 `go.mod` 只有 `module/go/toolchain` 三行、无第三方依赖，但 `toolchain go1.27.4` 会强制拉工具链；`Build/Prepare` 里 sed 掉这行，交给 OpenWrt 自带 golang 直编（代码用到 `crypto/pbkdf2`，工具链须 ≥1.24）。
 - **本地包与 feed 同名**：`immortalwrt/luci` 自带 `luci-theme-argon`、`luci-app-openclash` 等，`feeds install -a` 会在 `package/feeds/luci/` 建同名链接；workflow 在拷入本地包前按包名清理，否则 duplicate package。
 - **Makefile 打包**：recipe 里避免 shell `for` / `while` 循环变量（`$$f`），用逐文件显式 `INSTALL_BIN` / `CP`；历史上循环变量落空导致 rpcd 文件缺失。
 - **内核槽硬阻断**：内核超 12M 槽实测失败即阻断发版，不自动裁功能。
