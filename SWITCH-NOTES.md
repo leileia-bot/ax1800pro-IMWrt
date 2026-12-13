@@ -114,3 +114,19 @@
 - **新增「刷机与首次使用」**：产物形态（无 factory.bin）、不勾保留配置的理由、root 密码 / 无线 / 面板三步、面板日志与端口暴露边界。
 - **「已知项」补本轮踩的坑**：apk 数据库锁的判别顺序（先看进程，别急着删锁）、zip 包 `PKG_UNPACK` 必须带文件路径、`daed-next` 的 `toolchain` 行处理与 Go ≥1.24 前提。
 - **删除过时条目**：argon 的 `luci.mk` 打包说明、MaoFan 相关描述、27776k 镜像槽限制的说法。
+
+## 十三、第十轮变更：彻底去掉 DaeStudio，改集成 honk
+
+- **删包**：`package/luci-app-daed-next`、`package/daestudio-runtime` 整目录移除（`git rm -r`），`/usr/bin/dae`、`/usr/share/dae/*.dat`、`/etc/init.d/dae`、`/etc/config/dae` 不再进镜像；`Config/ax1800pro-base.txt` 里 `daed-next` / `luci-app-daed-next` / `daestudio-runtime` 三条钉选与注释一并删除。
+- **为什么换**：DaeStudio = daed-next（Go 面板）+ dae（C 数据面）两套东西拼起来，面板还得靠 shell 调 `curl` 解析订阅（上一轮为此补了 `curl` + `cgi-io`）。honk 是 dae 数据面的 Rust 重写：单二进制、eBPF 直挂 TC、订阅与 geo 刷新都在引擎内部、自带 doona 面板，少一层进程和一堆运行期依赖。
+- **来源**：`daeuniverse/honk` tag `v0.1.0-beta.7`，取 release 资产 `honk-core-v0.1.0-beta.7-aarch64-unknown-linux-musl-full.tar.gz`（sha256 `27f7ec24…e398d`，15.6MB 压缩 / 31MB 静态二进制，内含 `honk-core` + `doona/` + `doona-lite/` + LICENSE）。
+- **不做源码编译**：上游官方 OpenWrt 包（`daeuniverse/openwrt-packages/honk`）的 `build.sh` 要 rust 1.100.0 + nightly（编 eBPF 对象）+ `bpf-linker` + 用 SDK 的 cross g++ 编 BoringSSL/SQLite，CI 上链条太长；因此本地 `package/honk` 只装 release 二进制，`PKG_UNPACK` 用 `tar --strip-components=1` 剥掉发行物顶层目录，`Build/Compile` 空跑。
+- **三个本地包**（文件全部来自 `daeuniverse/openwrt-packages` 官方包，只改了 honk 的 Makefile）：
+  - `honk`：`/usr/bin/honk-core`、`/etc/init.d/honk`（procd，含 dae 互斥检测 / bpffs 自动挂载 / cgroup memory 控制器 / `TZ` 透传）、`/etc/config/honk`、`/etc/honk/config.dae`（默认 `br-lan` + `auto` WAN + 全直连 + doona `0.0.0.0:9527` + `password_auth` + `config_write`）、`/etc/honk/data/`（`lib/upgrade/keep.d` 保留）、`/usr/share/honk/{geoip,geosite}.dat` 软链到 `/usr/share/v2ray/`。
+  - `luci-app-honk`：LuCI「服务 → honk」，开机开关、`config.dae` 编辑器、服务日志。
+  - `luci-lib-daeuniverse`：上面页面的公共库（`daeuniverse/service.js`、`/usr/libexec/daeuniverse-pkg`、zh_Hans/zh_Hant 翻译）。
+- **依赖口径变化**：上游包依赖 `+libstdcpp +vmlinux-btf`（因为动态链接 SDK 的 musl/C++，且官方 OpenWrt 内核无 BTF）；我们换成静态 musl full + ImmortalWrt 自带 BTF，这两项都去掉，改为钉 `+kmod-veth +kmod-sched-core +kmod-sched-bpf +kmod-nft-core +kmod-nft-queue +kmod-nfnetlink-queue +kmod-nf-conntrack +v2ray-geoip +v2ray-geosite`。
+- **为什么钉 `kmod-nft-queue` / `kmod-nfnetlink-queue`**：这两项原来在 `.config` 里是 `=m`（只进离线包）。honk 的 NFQUEUE 暂存 UDP 首包要靠 `nft_queue` + `nfnetlink_queue`，`global.nfqueue_enable` 默认 true，`=m` 时首启没有 autoload 就会带警告运行；钉 `=y` 才能保证开机即用，两包本来就在 `Config/target_kmod.txt` 基准表里，强校验不受影响。
+- **内核选项复核**：`CONFIG_KERNEL_DEBUG_INFO_BTF=y`、`CONFIG_KERNEL_CGROUP_BPF=y` 在上一轮产物 Config 里已存在（dae 时代的遗留正好被 honk 复用）；honk 要求 6.12+，本机 6.18.66 满足。
+- **不做的事**：不把 daeuniverse 的 apk feed（`https://openwrt.daeuniverse.org/25.12`）写进镜像——feed 里的 `honk` 是动态链接 + 依赖 `vmlinux-btf` 的另一套构建，和本地包同名，装上会互相覆盖；升级本仓库的 honk 只改 `PKG_VERSION` + `PKG_HASH` 重编。
+- **文案**：Release 正文、README 的快照表 / 技术栈 / 固件内容 / 刷机使用 / 目录结构 / 已知项全部改成 honk 口径；DaeStudio 只作为「已移除」出现。

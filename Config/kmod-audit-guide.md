@@ -105,7 +105,7 @@ NO 变体的两层豁免（都在 `kmod-verify-artifacts.py`，只覆盖包名�
 - [x] **符号级对账补无线栈（机制已修，strict 复核通过）**：落表阶段新增 `kmod-exports.py`，从产物集 .ko 反提 cfg80211 / mac80211 / ath11k / qmi_helpers / michael-mic / compat 等外置模块导出符号并入 `Module.symvers`；历史轮回放 unresolved 1055→0、dropped 0。本轮 run 46245055272（内核 6.18.60）按新口径反提并入后跑 `--strict`：产物集/扫描 656，builtin 24115 / module 4162 / dropped 0 / unresolved 0（含噪音 0），EXIT=0。对照旧采集（未反提）：unresolved 250，全在无线族（mac80211 142 / ath11k 68 / ath11k_ahb 38 / cfg80211 1 / ath 1），module 3912；反提后 250 条全部转 module，无新增 dropped。**闭环确认（run 46688767704，@762f6aa，内核 6.18.x）**：产物集/扫描 656，builtin 24121 / module 4162 / dropped 0 / unresolved 0（含噪音 0），`--strict` EXIT=0，符号边闭环通过。
 - [x] **三表对本轮产物 diff（run 46245055272，内核 6.18.60）**：包名层选中 485（=y 108 / =m 377）全部在候选 545 内、零漏收；builtin 214/214 一致；module 独立层 514/514 一致（C 652 − B 138）；相对基准表零漂移。
 - [x] NoWiFi 变体复核（并发轮 run 46245055272 通过）：ath11k / 无线固件 / 板级剔净，空栈 cfg80211/mac80211/regdb/iw 保留进 manifest，有线、USB、代理链未动。
-- [x] `kmod-xdp-sockets-diag`（`xsk_diag.ko`，AF_XDP 套接字 ss 诊断接口，观测件非数据面）：已在 `ax1800pro-base.txt` 钉 `=y`，与 inet-diag / netlink-diag 同属 dae/daed 连接诊断保护链。
+- [x] `kmod-xdp-sockets-diag`（`xsk_diag.ko`，AF_XDP 套接字 ss 诊断接口，观测件非数据面（honk 不需要 xdp-sockets））：已在 `ax1800pro-base.txt` 钉 `=y`，与 inet-diag / netlink-diag 同属 dae/daed 连接诊断保护链。
 
 ## 7. 离线复跑命令
 

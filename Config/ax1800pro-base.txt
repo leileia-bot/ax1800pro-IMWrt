@@ -32,27 +32,43 @@ CONFIG_PACKAGE_luci-app-package-manager=y
 # 升级/重装不会覆盖管理员已选主题。bootstrap 保留作回退。
 CONFIG_PACKAGE_luci-theme-vantage=y
 
-# 自定义业务包只剩两类：主题外壳 + dae 面板（DaeStudio）。
+# 自定义业务包只剩两类：主题外壳 + 代理栈（honk）。
 
-# ---------- 代理栈：DaeStudio（daed-next，源码编译） ----------
-# 上游 https://github.com/skylink9119/DaeStudio v2.0.9，纯标准库 Go，本地 package/luci-app-daed-next 打包：
-#   daed-next                面板本体（/usr/bin/daed-next，procd 托管，监听 :2023）+ 初始化脚本与 /etc/config/daestudio
-#   luci-app-daed-next       LuCI 入口（服务 → DaeStudio 面板）与 ubus luci.daestudio
-#   daestudio-runtime         dae 数据面：/usr/bin/dae + /usr/share/dae/{geoip,geosite}.dat + /etc/init.d/dae
-#                             （daeuniverse 官方 v2.1.3 arm64 包，63MB 解压；本机已刷 2G 大分区，全部入固件）
-# daede（luci-app-daede + daed 后端）与 OpenClash 已整体移除，对应本地包与 luci-compat 钉选一并删除。
-# 下面四项 kmod 保持 =y：dae 数据面（TPROXY / tun / eBPF）必需；=m 只会进离线包，开机起不来。
-CONFIG_PACKAGE_daed-next=y
-CONFIG_PACKAGE_luci-app-daed-next=y
-CONFIG_PACKAGE_daestudio-runtime=y
+# ---------- 代理栈：honk（eBPF 透明代理，Rust；替代 DaeStudio） ----------
+# 上游 https://github.com/daeuniverse/honk，发行物 v0.1.0-beta.7 的
+# honk-core-v0.1.0-beta.7-aarch64-unknown-linux-musl-full.tar.gz（静态 musl，31MB），
+# 本地 package/honk 直接装二进制，不在 CI 交叉编译 Rust（上游 build.sh 需要 rust 1.100
+# + nightly/eBPF + BoringSSL 交叉链，太脆）。三个本地包：
+#   honk                      /usr/bin/honk-core + /etc/init.d/honk + /etc/config/honk + /etc/honk/config.dae
+#   luci-app-honk             LuCI「服务 → honk」：开机开关、config.dae 编辑器、服务日志
+#   luci-lib-daeuniverse      上面那个页面的公共库（官方包，纯 JS/sh，无编译）
+# 面板：doona 内嵌在 honk-core 里，直接访问 http://<LAN IP>:9527/（只认 IP，不认域名），
+# 首访创建管理员；配置全部直连，加完节点/订阅/规则再打开开机开关。
+# DaeStudio（daed-next / luci-app-daed-next / daestudio-runtime）已整体删除，
+# 不留 dae 二进制与 geoip/geosite 副本——honk 自己按天刷新 geodata 到 data_dir。
+CONFIG_PACKAGE_honk=y
+CONFIG_PACKAGE_luci-app-honk=y
+CONFIG_PACKAGE_luci-lib-daeuniverse=y
+# honk 数据面必需的 kmod，全部 =y：=m 只会进离线包，开机/首启就起不来。
+#   veth：dae0 链路对（内核无 netkit 时回退 veth）；sched-core/sched-bpf：TC 挂载点 + act_bpf
+#   nft-core/nft-queue/nfnetlink-queue：NFQUEUE 暂存有歧义的 UDP 首包
+CONFIG_PACKAGE_kmod-veth=y
+CONFIG_PACKAGE_kmod-sched-core=y
+CONFIG_PACKAGE_kmod-sched-bpf=y
+CONFIG_PACKAGE_kmod-nft-core=y
+CONFIG_PACKAGE_kmod-nft-queue=y
+CONFIG_PACKAGE_kmod-nfnetlink-queue=y
+CONFIG_PACKAGE_kmod-nf-conntrack=y
+# geo 规则数据：honk 的 geoip:/geosite: 匹配源；honk 在 /usr/share/honk 建软链接优先读
+CONFIG_PACKAGE_v2ray-geoip=y
+CONFIG_PACKAGE_v2ray-geosite=y
+# 兼容保留：honk 不用 TPROXY/tun，但这两项是历史底座且被其它脚本引用，保留 =y 不吃亏
 CONFIG_PACKAGE_kmod-tun=y
 CONFIG_PACKAGE_kmod-nft-tproxy=y
-CONFIG_PACKAGE_kmod-sched-bpf=y
-CONFIG_PACKAGE_kmod-veth=y
 
 # ---------- 通用工具依赖（脚本解码 / 校验 / 下载用，暂保留） ----------
 CONFIG_PACKAGE_wget-ssl=y
-# DaeStudio 订阅抓取走 shell 调 curl，缺了会在“保存并解析”时报“缺少 curl”
+# honk 的订阅抓取在引擎内部完成（rustls），curl 保留给 LuCI/脚本手工排查用
 CONFIG_PACKAGE_curl=y
 CONFIG_PACKAGE_ucode-mod-math=y
 CONFIG_PACKAGE_flock=y
@@ -106,7 +122,7 @@ CONFIG_PACKAGE_kmod-fs-ntfs3=y
 # ---------- 内存：ZRAM（默认即内存一半，1GB RAM → 512MiB，不写死小值） ----------
 CONFIG_PACKAGE_zram-swap=y
 
-# ---------- dae/daed eBPF 与连接诊断底座 ----------
+# ---------- honk eBPF 与连接诊断底座 ----------
 # sched-core/sched-bpf/veth 由保留名单覆盖；inet-diag / netlink-diag 显式钉 =y
 # xdp-sockets-diag 的包定义带 @KERNEL_XDP_SOCKETS 依赖，内核不开就整包被 defconfig 静默丢弃，
 # 必须连内核开关一起钉（缺一层就等于没勾，且产物里查不到任何痕迹）。
@@ -125,7 +141,7 @@ CONFIG_PACKAGE_sqm-scripts=y
 CONFIG_PACKAGE_apk-openssl=y
 
 # ---------- iproute2：ip-full 替换上游默认 ip-tiny ----------
-# ip-tiny / ip-full 互斥（同 PROVIDES=ip，抢占 /sbin/ip）；ip-full 额外带 libbpf，dae/daed 与代理面板都要它。
+# ip-tiny / ip-full 互斥（同 PROVIDES=ip，抢占 /sbin/ip）；ip-full 额外带 libbpf，honk 与 tc/BPF 排查都要它。
 # ip-full 额外带 libbpf；tc 变体保持默认 tc-tiny 不动。
 CONFIG_PACKAGE_ip-tiny=n
 CONFIG_PACKAGE_ip-full=y
