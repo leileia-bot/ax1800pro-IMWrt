@@ -130,3 +130,22 @@
 - **内核选项复核**：`CONFIG_KERNEL_DEBUG_INFO_BTF=y`、`CONFIG_KERNEL_CGROUP_BPF=y` 在上一轮产物 Config 里已存在（dae 时代的遗留正好被 honk 复用）；honk 要求 6.12+，本机 6.18.66 满足。
 - **不做的事**：不把 daeuniverse 的 apk feed（`https://openwrt.daeuniverse.org/25.12`）写进镜像——feed 里的 `honk` 是动态链接 + 依赖 `vmlinux-btf` 的另一套构建，和本地包同名，装上会互相覆盖；升级本仓库的 honk 只改 `PKG_VERSION` + `PKG_HASH` 重编。
 - **文案**：Release 正文、README 的快照表 / 技术栈 / 固件内容 / 刷机使用 / 目录结构 / 已知项全部改成 honk 口径；DaeStudio 只作为「已移除」出现。
+
+
+### 第十轮首编踩的坑（两次失败，已修）
+
+- **第一次**：`package/honk` 的 `Build/Prepare` 里我加了一段 ELF 自检
+  （`magic=$$(od ...)` + `case "$$magic" in 7f454c46*b700*)`），make 处理 `$$(...)` 与 `$$magic` 时把变量名吃掉，
+  实际报 `honk-core 不是 aarch64 ELF (agic)` —— 二进制本身没问题。**教训：Makefile recipe 里别拼这种嵌套转义，
+  架构正确性交给 `PKG_HASH` 保证。**
+- **第二次**：换成 `test $$(stat -c %s ...) -gt 10000000` 仍被判“体积异常”，说明在 make → sh 这层里
+  `$$(...)` 的展开不可靠。最终把自检整段删掉，`Build/Prepare` 只留 `mkdir` + `PKG_UNPACK`，一次通过。
+- **PR 口径**：`PKG_VERSION` 必须用 apk 写法 `0.1.0_beta7`，带 `-beta.7` 会被 apk 当成 release 段解析；
+  上游 tag `v0.1.0-beta.7` 只用在 `PKG_SOURCE_URL` / 文件名里（单独用 `HONK_TAG` 变量）。
+- **产物实测**（run `49110619255`）：YES `ax1800pro-wifi-yes-20261213-204010` 35.2MB / 254 包，
+  NO `ax1800pro-wifi-no-20261213-204017` 32.4MB / 240 包；两侧 manifest 均含
+  `honk 0.1.0_beta7-r1`、`luci-app-honk`、`luci-lib-daeuniverse`、`v2ray-geoip/geosite`、
+  `kmod-nft-queue`、`kmod-nfnetlink-queue`，且已无 `dae` / `daed` / `daestudio` 任何条目。
+- **镜像内实测**（拆 squashfs 核对）：`/usr/bin/honk-core` 32,122,241 字节、`/etc/honk/config.dae`、
+  `/etc/init.d/honk`、`/etc/config/honk`、`/etc/uci-defaults/90-honk-autostart`、`/usr/share/honk/{geoip,geosite}.dat`
+  软链、`/usr/lib/luci/.../view/honk/main.js` 均在；`/usr/bin/dae`、`/etc/dae` 不存在。

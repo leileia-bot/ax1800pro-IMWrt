@@ -8,8 +8,10 @@
 
 | 项 | 值 |
 |---|---|
-| 固件构建提交 | 待 honk 整编成功后的提交（上一轮为 `984d98f`，DaeStudio 版已归档） |
-| 最近整编 | 上一轮 run `48815515533`（DaeStudio）；honk 版整编结果见 Release 页 |
+| 固件构建提交 | `5772d90`（文档提交不含编译，HEAD 会继续前进） |
+| 最近整编 | run `49110619255`，YES / NO 双 success |
+| WiFi 变体产物 | sysupgrade **35.2 MB**、initramfs 36.6 MB、254 个包 |
+| NoWiFi 变体产物 | sysupgrade **32.4 MB**、initramfs 33.6 MB、240 个包 |
 | 主题 | Vantage v1.3.3（首启即生效，bootstrap 留作回退） |
 | 代理栈 | **honk v0.1.0-beta.7**（Rust eBPF 数据面）+ 内嵌 doona 面板 `:9527`，静态 musl 二进制全量入镜像 |
 
