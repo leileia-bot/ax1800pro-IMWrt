@@ -14,10 +14,9 @@ on:
         type: boolean
         required: false
         default: false
-  # 不设定时：避免无人值守时自动跑两变体占 runner / 覆盖 Release；
-  # 需要整编时手动 dispatch，或临时把下面几行放开。
-  # schedule:
-  #   - cron: '0 0 1 * *'
+  # 每周一 00:00 UTC = 北京时间每周一 08:00，自动编译 WiFi 开启 + NoWiFi 两个变体
+  schedule:
+    - cron: '0 0 * * 1'
 
 permissions:
   contents: write
