@@ -673,57 +673,6 @@ jobs:
             分区：p27 固定 3GiB（离线 kmod 源，启动后挂载 /mnt/mmcblk0p27），p28 剩余空间数据盘（启动后自动挂载 /mnt/mmcblk0p28）。
             kmod-*.zip 为同批离线包（顶层 packages/）；过渡固件安装器会自动解压到 /mnt/mmcblk0p27/，apk 本地源固定为 /mnt/mmcblk0p27/packages/packages.adb。kmod 与固件同批产出，换固件后需重下。
 
-      - name: 清理历史 Release（保留最近 2 个）
-        if: ${{ success() && !inputs.WRT_TEST }}
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          python3 - <<'PY'
-          import json, os, urllib.request, urllib.error
-          token  = os.environ['GITHUB_TOKEN']
-          repo   = os.environ['GITHUB_REPOSITORY']
-          cfg    = os.environ['WRT_CONFIG']
-          keep   = 2
-          prefix = f"{cfg}-"
-          base   = f"https://api.github.com/repos/{repo}"
-
-          def api(method, url):
-              req = urllib.request.Request(url, method=method, headers={
-                  'Authorization': f'Bearer {token}',
-                  'Accept': 'application/vnd.github+json',
-              })
-              try:
-                  urllib.request.urlopen(req)
-                  return True
-              except urllib.error.HTTPError as e:
-                  print(f"  删除失败 {url} -> HTTP {e.code}")
-                  return False
-
-          rels, page = [], 1
-          while True:
-              req = urllib.request.Request(f"{base}/releases?per_page=100&page={page}",
-                  headers={'Authorization': f'Bearer {token}'})
-              batch = json.load(urllib.request.urlopen(req))
-              if not batch:
-                  break
-              rels += batch
-              if len(batch) < 100:
-                  break
-              page += 1
-
-          # 仅本变体时间戳 tag；-latest 为浮动标签，不参与保留/清理
-          cands = [r for r in rels
-                   if r['tag_name'].startswith(prefix) and not r['tag_name'].endswith('-latest')]
-          # tag 后缀为 YYYYMMDD-HHMMSS，字典序即时间序；新→旧排序后保留前 keep 个
-          cands.sort(key=lambda r: r['tag_name'][len(prefix):], reverse=True)
-          keep_tags = [r['tag_name'] for r in cands[:keep]]
-          for r in cands[keep:]:
-              print(f"  清旧 release {r['tag_name']}")
-              api('DELETE', f"{base}/releases/{r['id']}")
-              api('DELETE', f"{base}/git/refs/tags/{r['tag_name']}")
-          print(f"  保留最近 {keep} 个：{', '.join(keep_tags) if keep_tags else '无'}")
-          PY
-
       - name: 更新 latest 标签
         if: ${{ success() && !inputs.WRT_TEST }}
         env:
