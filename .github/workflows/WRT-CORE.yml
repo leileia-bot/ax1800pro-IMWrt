@@ -1,6 +1,6 @@
 # 云编译公用核心：京东云亚瑟 AX1800 Pro（qualcommax/ipq60xx / jdcloud_re-ss-01）
 # 单一栈：无 NSS / nftables fw4 / dnsmasq-full / ext4+vfat+exfat+ntfs3 U盘层
-# 定位：底座固件，零插件；代理/面板走 U 盘离线仓库。本文件为 workflow_call 公用核心，不直接运行。
+# 定位：底座固件，零插件；离线 kmod 源走内置 eMMC p27（过渡固件安装）。本文件为 workflow_call 公用核心，不直接运行。
 
 name: WRT-CORE
 
@@ -148,6 +148,14 @@ jobs:
             rm -f ./files/etc/rc.local
             rm -f ./files/etc/init.d/wifi-default ./files/etc/rc.d/S98wifi-default
           fi
+          grep -Fq 'file:///mnt/mmcblk0p27/packages/packages.adb' ./files/etc/apk/repositories.d/local-emmc.list \
+            || { echo "失败: 缺少 p27 本地 kmod 源 local-emmc.list"; exit 1; }
+          grep -q "option target '/mnt/mmcblk0p27'" ./files/etc/config/fstab \
+            && grep -q "option target '/mnt/mmcblk0p28'" ./files/etc/config/fstab \
+            || { echo "失败: fstab 缺少 p27/p28 自动挂载"; exit 1; }
+          [ ! -e ./files/etc/init.d/usb-repo ] && [ ! -e ./files/usr/sbin/usb-repo-scan ] \
+            && [ ! -e ./files/etc/hotplug.d/block/20-usb-repo ] \
+            || { echo "失败: U 盘 usb-repo 扫描文件仍未移除"; exit 1; }
           cat "../Config/ax1800pro-base.txt" >> .config
           cat "../Config/$WRT_CONFIG.txt" >> .config
           # 手动追加包（WRT_PACKAGE，换行或逗号分隔）；逐行写成 CONFIG_PACKAGE_<pkg>=y
@@ -662,7 +670,8 @@ jobs:
 
             刷机用 *sysupgrade.bin（LuCI 系统升级 / 保留配置）；首次或救砖走 *initramfs-uImage.itb
             （U-Boot 内存启动）。本 target 不产 factory.bin，别按 factory 找文件。
-            kmod-*.zip 为同批离线包，解开即 U 盘 repo 目录；kmod 与固件同批产出，换固件后需重下。
+            分区：p27 固定 3GiB（离线 kmod 源，启动后挂载 /mnt/mmcblk0p27），p28 剩余空间数据盘（启动后自动挂载 /mnt/mmcblk0p28）。
+            kmod-*.zip 为同批离线包（顶层 packages/）；过渡固件安装器会自动解压到 /mnt/mmcblk0p27/，apk 本地源固定为 /mnt/mmcblk0p27/packages/packages.adb。kmod 与固件同批产出，换固件后需重下。
 
       - name: 清理历史 Release（保留最近 2 个）
         if: ${{ success() && !inputs.WRT_TEST }}

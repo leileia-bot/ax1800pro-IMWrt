@@ -8,12 +8,20 @@ config global
 	option check_fs '0'
 	option delay_root '0'
 
-# p27 内置 eMMC 大数据分区（ext4，约 227G）：开机自动挂数据盘。
-# 截图实证：/dev/mmcblk0p27，UUID 579c5205-56cc-4130-b4ba-6082f36350a；
-# 若重分区导致节点/UUID 漂移，按 block info 实测改这里。
+# p27 内置 eMMC 离线源分区（ext4，固定 3GiB，卷标 p27-source）：
+# 过渡固件安装 IMWrt 时把同批 kmod 解压到此分区根目录并保留 packages/，apk 本地源指向它。
 config mount
 	option target '/mnt/mmcblk0p27'
 	option device '/dev/mmcblk0p27'
+	option enabled '1'
+	option enabled_fsck '1'
+	option options 'rw,noatime'
+
+# p28 内置 eMMC 数据盘（ext4，卷标 p28-data，按实际容量填满剩余空间）：
+# 过渡固件安装 IMWrt 时格式化为空盘，系统启动后自动挂载为数据盘。
+config mount
+	option target '/mnt/mmcblk0p28'
+	option device '/dev/mmcblk0p28'
 	option enabled '1'
 	option enabled_fsck '1'
 	option options 'rw,noatime'

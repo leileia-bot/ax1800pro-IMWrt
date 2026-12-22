@@ -113,7 +113,7 @@
 .github/workflows/WRT-TEST.yml        单选入口（下拉 YES/NO，可 TEST）
 .github/workflows/QCA-ALL.yml         并行入口（matrix 双变体，无定时）
 
-Config/ax1800pro-base.txt             共用基线（平台/设备/主题/代理栈/U盘/ZRAM/SQM…）
+Config/ax1800pro-base.txt             共用基线（平台/设备/主题/代理栈/存储/ZRAM/SQM…）
 Config/ax1800pro-wifi-yes.txt         WiFi 变体碎片（wpad-openssl）
 Config/ax1800pro-wifi-no.txt          NoWiFi 窄裁碎片（剔无线族，留空协议栈）
 Config/target_kmod.txt                kmod 包名基准表（486 / NO 471）
@@ -129,25 +129,23 @@ package/luci-theme-vantage            Vantage 主题外壳（本地打包，v1.3
 package/luci-app-daed-next            DaeStudio 面板（daed-next v2.0.9，源码编译）+ LuCI 入口
 package/daestudio-runtime             dae v2.1.3 内核 + geoip/geosite + /etc/init.d/dae（官方 arm64 包）
 
-files/etc/config/fstab                p27 数据盘开机自动挂载（/dev/mmcblk0p27 → /mnt/mmcblk0p27）
+files/etc/config/fstab                p27 离线源 + p28 数据盘开机自动挂载
 files/etc/init.d/wifi-default         首启无线预置（START=98，no 变体剔除）
-files/etc/init.d/usb-repo             U 盘离线源开机入口（S96）
-files/usr/sbin/usb-repo-scan          U 盘自动化核心：挂载 + 扫描写离线源
-files/etc/hotplug.d/block/20-usb-repo 运行中拔插触发（add 写源 / remove 清源）
+files/etc/apk/repositories.d/local-emmc.list  内置 p27 本地 kmod 源（/mnt/mmcblk0p27/packages/packages.adb）
 files/etc/apk/repositories.d/customfeeds.list  第三方 dllkids 源
 files/etc/apk/keys/dllkids-feed.pub.pem        第三方源验签公钥（ECDSA P-256）
 
 Docs/reference-WRT_autocompile.md     外部参考库调研
 Docs/upstream-migration-notes.md      迁官方主线备忘（板级配置快照与定制口径）
 Tools/pack-repo.sh                    旧分层打包参考（workflow 已改为平铺 packages/）
-usb-repo/check-repo.sh                旁路离线源体检（只读诊断）
 ```
 
-## U 盘离线源
+## 内置 eMMC 离线源与数据盘
 
-- `usb-repo-scan` 由开机 init（S96）和 hotplug 钩子共用：插盘 / 开机自动挂载 `/dev/sdX`，写 `/etc/apk/repositories.d/local-usb.list`，不覆盖线上源。
-- 识别单层 `packages/`（`.apk` + `packages.adb` 同目录），兼容分层 `repo/{base,libs,luci,packages,kmods/<ver>}`。
-- **源 URL 必须直接指向索引文件** `file://<挂载点>/packages/packages.adb`；只写到目录会让 apk 去找 `APKINDEX.tar.gz`，认不到 `packages.adb`。
+- p27（固定 3GiB，ext4）：IMWrt 离线 kmod 源。过渡固件安装 IMWrt 时会把同批 `kmod-*.zip` 直接解压到 p27 根目录并保留 `packages/`，开机自动挂载 `/mnt/mmcblk0p27`。
+- 本地源固定为 `/etc/apk/repositories.d/local-emmc.list`：`file:///mnt/mmcblk0p27/packages/packages.adb`；**源 URL 必须直接指向索引文件**，只写目录 apk 会去找 `APKINDEX.tar.gz`。
+- p28（按实际 eMMC 容量填满剩余空间，ext4）：数据盘，安装时格式化为空盘，开机自动挂载 `/mnt/mmcblk0p28`。
+- 不再启用 U 盘 `usb-repo` 自动扫描，也不生成 `local-usb.list`；第三方 dllkids 源仍由 `customfeeds.list` 提供，互不覆盖。
 - kmod 与固件同批产出，换固件后要重下；跨内核版本 vermagic 不匹配会 `invalid module format`。
 
 ## 第三方源（dllkids）
@@ -158,7 +156,7 @@ usb-repo/check-repo.sh                旁路离线源体检（只读诊断）
 | 公钥 | `dllkids-feed.pub.pem`（ECDSA P-256，预装，apk 据此验签） |
 | SDK / 架构段 | `25.12` / `aarch64_cortex-a53`（本机 `DISTRIB_ARCH`） |
 
-等价于官方 setup 脚本的静态落地版：源与公钥都进镜像，不依赖首启联网跑脚本，也不改线上 distfeeds；与 U 盘本地源并存互不覆盖。删 `customfeeds.list` 即回退官方源。
+等价于官方 setup 脚本的静态落地版：源与公钥都进镜像，不依赖首启联网跑脚本，也不改线上 distfeeds；与 p27 本地源并存互不覆盖。删 `customfeeds.list` 即回退官方源。
 
 BTF **不预装**：官方脚本按 `uname -r` 装 `vmlinux-btf-<内核版本>`，版本强绑定容易错位，需要时再 `apk add vmlinux-btf`。
 

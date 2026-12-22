@@ -2,7 +2,7 @@
 """全量内核模块入离线包（=m）。
 
 职责单一：把校准表 target_kmod.txt 中、源码 mk 实际定义、尚未内建(=y) 的 kmod
-写成 =m 独立模块包，供 Collect 收进 U 盘离线包。
+写成 =m 独立模块包，供 Collect 收进离线 kmod 包。
 
 排除不在这里做：cut-extra / blacklist / trim 族 / NIC 族仍由 WRT-CORE.yml 现有
 函数在本脚本之后统一压成 not set；No 变体的无线族在本脚本跳过（不写 =m）。
