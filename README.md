@@ -59,8 +59,8 @@
 
 ## 刷机与首次使用
 
-- 产物只有 `*squashfs-sysupgrade.bin` 和 `*initramfs-uImage.itb`，**本 target 不产 `factory.bin`**。日常 LuCI 系统 → 备份/升级刷 sysupgrade；救砖走 U-Boot 内存启动 initramfs。
-- 首次刷入大分区镜像建议**不勾保留配置**：包结构变化较大（代理栈整替换），旧 `/etc/config` 里的 daed / openclash 残留没有意义。
+本仓库只负责编译并发布 IMWrt 固件（`*squashfs-sysupgrade.bin`、`*initramfs-uImage.itb`）及同批 kmod，不维护独立刷机流程。**刷写统一通过 [ax1800pro-transition](https://github.com/leileia-bot/ax1800pro-transition#imwrt-单独说明) 过渡固件的「服务 → 固件安装器」完成**：选择 WiFi-YES / WiFi-NO 变体后，安装器会下载对应变体的最新 Release，写入 p16 内核和 p18 rootfs，并处理 p27 离线 kmod 源与 p28 数据盘。刷前备份 p15 ART 和 eMMC 重要数据。
+
 - 首次开机后：
   1. 设 root 密码（LuCI 首页黄条或 `passwd`）
   2. 无线 SSID / 密码在「网络 → 无线」；`wifi-default` 已预置首启落参
