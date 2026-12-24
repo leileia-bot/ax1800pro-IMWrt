@@ -4,14 +4,12 @@
 
 京东云亚瑟 AX1800 Pro（`jdcloud_re-ss-01`，qualcommax / ipq60xx，IPQ6000 四核 A53，1GB RAM / eMMC / 1×USB3.0）的 ImmortalWrt 固件仓库。源码基线 **`immortalwrt/immortalwrt` master**，单一栈路线：**无 NSS**、开源 `ath11k-ahb`、nftables/fw4、`dnsmasq-full`、apk 包后端。
 
-**当前快照**（2026-12-13）
+**当前口径**（2026-12-25，以 `main` 代码为准）
 
 | 项 | 值 |
 |---|---|
-| 固件构建提交 | `984d98f`（文档提交不含编译，HEAD 会继续前进） |
-| 最近整编 | run `48815515533`，YES / NO 双 success |
-| WiFi 变体产物 | sysupgrade **34.3 MB**、initramfs 36.0 MB、249 个包 |
-| NoWiFi 变体产物 | sysupgrade **31.6 MB**、initramfs 33.0 MB、235 个包 |
+| 分区布局 | p18=`rootfs`（普通固件 / IMWrt 槽 A）、p27=`rootfs_1`（过渡固件槽 B）、p28=3GiB 离线 kmod 源、p29=剩余空间数据盘 |
+| 发布规则 | 每变体只保留最新 1 条时间戳 Release/Tag，另保留 `{config}-latest` 浮动标签；最近产物以 GitHub Releases 为准 |
 | 主题 | Vantage v1.3.3（首启即生效，bootstrap 留作回退） |
 | 代理面板 | DaeStudio（`daed-next` v2.0.9）+ dae v2.1.3 内核与分流库，全量入镜像 |
 
@@ -33,7 +31,7 @@
 | iproute2 | `ip-full` 替换默认 `ip-tiny`（同 PROVIDES=ip，互斥）；`tc` 保持默认 |
 | 主题 | `luci-theme-vantage` v1.3.3，包内 uci-defaults 首装写 `luci.main.mediaurlbase=/luci-static/vantage`，重装不覆盖管理员选择 |
 | 代理 | `daed-next`（Go 源码编译面板，`:2023`）+ `luci-app-daed-next`（LuCI 入口 / ubus）+ `daestudio-runtime`（dae v2.1.3 内核 + geoip/geosite + `/etc/init.d/dae`） |
-| 分区 | 内核槽 **12M**（12288k，workflow 打补丁）；rootfs 走 squashfs；**本机已刷 2G 大分区**，镜像体积不受原厂 eMMC 分区表限制 |
+| 分区 | 内核槽 **12M**（12288k，workflow 打补丁），写入 GPT 的 p16（64MiB 槽）；rootfs 走 squashfs，写入槽 A 的 p18（1938MiB），不受原厂 eMMC 分区表限制 |
 | 内存 | `zram-swap`（默认内存一半，1GB → 512MiB，不写死小值） |
 | BTF | 保留完整调试信息 + `.BTF` 段（`DEBUG_INFO_REDUCED` 必须关）；dae 的 CO-RE 依赖它 |
 | Feeds | 精选 packages / luci / routing；不拉 telephony / video / pon |
@@ -74,17 +72,17 @@
 
 ## 构建入口
 
-编译逻辑全在公用核心，入口只负责选配置 / 拉矩阵。**没有 push / pull_request 触发，也没有定时任务**，两个入口都手动 `workflow_dispatch`。
+编译逻辑全在公用核心，入口只负责选配置 / 拉矩阵。**没有 push / pull_request 触发**；`WRT-TEST` 仅手动 `workflow_dispatch`，`QCA-ALL` 支持手动并带**每周一北京时间 08:00** 的定时构建（cron `0 0 * * 1`）。
 
 | 工作流 | 作用 |
 |---|---|
 | `WRT-TEST` | 单选入口，下拉 YES / NO 编一个；`TEST=true` 时只出 `.config` 做冲突筛查（约 3 分钟） |
-| `QCA-ALL` | 并行入口，matrix 同时跑 YES + NO，一次出两套（月度 cron 已注释，避免无人值守占 runner） |
+| `QCA-ALL` | 并行入口，matrix 同时跑 YES + NO，一次出两套；支持手动触发，并按 cron `0 0 * * 1` 每周一 08:00（北京时间）自动编译 |
 | `WRT-CORE` | `workflow_call` 公用核心，不在 Actions 页面直接运行 |
 
 入口参数：`CONFIG`（变体，仅 WRT-TEST 下拉）、`SOURCE` / `BRANCH`（默认 `immortalwrt/immortalwrt` / `master`）、`PACKAGE`（逐行转成 `CONFIG_PACKAGE_<pkg>=y`，留空不追加）、`TEST`（只出配置）。
 
-**Release 策略**：每变体各自发 Release，tag 为 `{config}-YYYYMMDD-HHMMSS`（北京时间）；每变体只保留最近 2 个时间戳 Release，更早的连同 tag 由工作流清理；`{config}-latest` 浮动指向最新一批。
+**Release 策略**：每变体各自发 Release，tag 为 `{config}-YYYYMMDD-HHMMSS`（北京时间）；每变体只保留最新 1 个时间戳 Release，更早的连同 tag 由工作流清理；`{config}-latest` 浮动指向最新一批。
 
 编译核心的固定动作：源码浅克隆 → 精选 feeds（剔除 telephony/video/pon）→ 拷本地包前按包名清掉 feed 同名符号链接 → 内核槽补丁到 12M → 板级 DTS / 变体断言 → kmod 依赖闭环 → 编译 → 实测内核体积（超 12M 直接阻断发版）→ 收集固件与离线 kmod 包 → 发 Release。
 
@@ -111,7 +109,7 @@
 ```
 .github/workflows/WRT-CORE.yml        公用编译核心（workflow_call）
 .github/workflows/WRT-TEST.yml        单选入口（下拉 YES/NO，可 TEST）
-.github/workflows/QCA-ALL.yml         并行入口（matrix 双变体，无定时）
+.github/workflows/QCA-ALL.yml         并行入口（matrix 双变体，每周一 08:00 定时 + 手动）
 
 Config/ax1800pro-base.txt             共用基线（平台/设备/主题/代理栈/存储/ZRAM/SQM…）
 Config/ax1800pro-wifi-yes.txt         WiFi 变体碎片（wpad-openssl）
@@ -122,7 +120,7 @@ Config/target_module.txt              独立模块基准表（657 / NO 643）
 Config/kmod-cut-extra.txt             无硬件驱动精确剔除名单
 Config/kmod-audit-guide.md            kmod 隐式依赖与 .ko 对账体系说明
 
-Scripts/kmod-*.py                     kmod 五件套：展开 / 闭环 / 反提 / 对账 / 强校验
+Scripts/kmod-*.py                     kmod 脚本：展开 / 闭环 / 反提 / 对账 / 强校验 / 筛查
 Scripts/verify-pins.py                钉选包两层落地校验（CI 阻断）
 
 package/luci-theme-vantage            Vantage 主题外壳（本地打包，v1.3.3）
@@ -142,7 +140,7 @@ Tools/pack-repo.sh                    旧分层打包参考（workflow 已改为
 
 ## 内置 eMMC 离线源与数据盘
 
-- p28（固定 3GiB，ext4）：IMWrt 离线 kmod 源。过渡固件安装 IMWrt 时会把同批 `kmod-*.zip` 直接解压到 p28 根目录并保留 `packages/`，开机自动挂载 `/mnt/mmcblk0p28`。
+- p28（固定 3GiB，ext4）：IMWrt 离线 kmod 源。过渡固件安装 IMWrt 时会先清空旧 `packages/`，再把同批 `kmod-*.zip` 解压到 p28 根目录生成新的 `packages/`，开机自动挂载 `/mnt/mmcblk0p28`。
 - 本地源固定为 `/etc/apk/repositories.d/local-emmc.list`：`file:///mnt/mmcblk0p28/packages/packages.adb`；**源 URL 必须直接指向索引文件**，只写目录 apk 会去找 `APKINDEX.tar.gz`。
 - p29（按实际 eMMC 容量填满剩余空间，ext4）：数据盘，安装时格式化为空盘，开机自动挂载 `/mnt/mmcblk0p29`。
 - p27（固定 1GiB）：过渡固件槽 B rootfs，安装 IMWrt 时不动；p18 是普通固件/IMWrt 槽 A rootfs，过渡安装器直接写入这里。

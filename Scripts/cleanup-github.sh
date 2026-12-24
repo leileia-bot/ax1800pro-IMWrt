@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 发一版清一版：每个变体只保留最新一条 Release 和对应 Tag，保留 -latest 浮动 Tag；
-# 工作流运行记录只保留当前这次，其余自动清理（与 iNextOS / iNextOS-edge / transition 对齐）。
+# 工作流运行记录只保留当前这次，其余自动清理（与 ax1800pro-iNextOS / ax1800pro-transition 对齐）。
 set -euo pipefail
 
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY 未设置}"
