@@ -59,7 +59,7 @@
 
 ## 刷机与首次使用
 
-本仓库只负责编译并发布 IMWrt 固件（`*squashfs-sysupgrade.bin`、`*initramfs-uImage.itb`）及同批 kmod，不维护独立刷机流程。**刷写统一通过 [ax1800pro-transition](https://github.com/leileia-bot/ax1800pro-transition#imwrt-单独说明) 过渡固件的「服务 → 固件安装器」完成**：选择 WiFi-YES / WiFi-NO 变体后，安装器会下载对应变体的最新 Release，写入 p16 内核和 p18 rootfs，并处理 p27 离线 kmod 源与 p28 数据盘。刷前备份 p15 ART 和 eMMC 重要数据。
+本仓库只负责编译并发布 IMWrt 固件（`*squashfs-sysupgrade.bin`、`*initramfs-uImage.itb`）及同批 kmod，不维护独立刷机流程。**刷写统一通过 [ax1800pro-transition](https://github.com/leileia-bot/ax1800pro-transition#imwrt-单独说明) 过渡固件的「服务 → 固件安装器」完成**：选择 WiFi-YES / WiFi-NO 变体后，安装器会下载对应变体的最新 Release，写入 p16 内核和 p18 rootfs（直接解包 sysupgrade 的 kernel/root 写入），并处理 p28 离线 kmod 源与 p29 数据盘，p27 过渡固件保留。刷前备份 p15 ART 和 eMMC 重要数据。
 
 - 首次开机后：
   1. 设 root 密码（LuCI 首页黄条或 `passwd`）
@@ -129,9 +129,9 @@ package/luci-theme-vantage            Vantage 主题外壳（本地打包，v1.3
 package/luci-app-daed-next            DaeStudio 面板（daed-next v2.0.9，源码编译）+ LuCI 入口
 package/daestudio-runtime             dae v2.1.3 内核 + geoip/geosite + /etc/init.d/dae（官方 arm64 包）
 
-files/etc/config/fstab                p27 离线源 + p28 数据盘开机自动挂载
+files/etc/config/fstab                p28 离线源 + p29 数据盘开机自动挂载
 files/etc/init.d/wifi-default         首启无线预置（START=98，no 变体剔除）
-files/etc/apk/repositories.d/local-emmc.list  内置 p27 本地 kmod 源（/mnt/mmcblk0p27/packages/packages.adb）
+files/etc/apk/repositories.d/local-emmc.list  内置 p28 本地 kmod 源（/mnt/mmcblk0p28/packages/packages.adb）
 files/etc/apk/repositories.d/customfeeds.list  第三方 dllkids 源
 files/etc/apk/keys/dllkids-feed.pub.pem        第三方源验签公钥（ECDSA P-256）
 
@@ -142,9 +142,10 @@ Tools/pack-repo.sh                    旧分层打包参考（workflow 已改为
 
 ## 内置 eMMC 离线源与数据盘
 
-- p27（固定 3GiB，ext4）：IMWrt 离线 kmod 源。过渡固件安装 IMWrt 时会把同批 `kmod-*.zip` 直接解压到 p27 根目录并保留 `packages/`，开机自动挂载 `/mnt/mmcblk0p27`。
-- 本地源固定为 `/etc/apk/repositories.d/local-emmc.list`：`file:///mnt/mmcblk0p27/packages/packages.adb`；**源 URL 必须直接指向索引文件**，只写目录 apk 会去找 `APKINDEX.tar.gz`。
-- p28（按实际 eMMC 容量填满剩余空间，ext4）：数据盘，安装时格式化为空盘，开机自动挂载 `/mnt/mmcblk0p28`。
+- p28（固定 3GiB，ext4）：IMWrt 离线 kmod 源。过渡固件安装 IMWrt 时会把同批 `kmod-*.zip` 直接解压到 p28 根目录并保留 `packages/`，开机自动挂载 `/mnt/mmcblk0p28`。
+- 本地源固定为 `/etc/apk/repositories.d/local-emmc.list`：`file:///mnt/mmcblk0p28/packages/packages.adb`；**源 URL 必须直接指向索引文件**，只写目录 apk 会去找 `APKINDEX.tar.gz`。
+- p29（按实际 eMMC 容量填满剩余空间，ext4）：数据盘，安装时格式化为空盘，开机自动挂载 `/mnt/mmcblk0p29`。
+- p27（固定 1GiB）：过渡固件槽 B rootfs，安装 IMWrt 时不动；p18 是普通固件/IMWrt 槽 A rootfs，过渡安装器直接写入这里。
 - 不再启用 U 盘 `usb-repo` 自动扫描，也不生成 `local-usb.list`；第三方 dllkids 源仍由 `customfeeds.list` 提供，互不覆盖。
 - kmod 与固件同批产出，换固件后要重下；跨内核版本 vermagic 不匹配会 `invalid module format`。
 
@@ -156,7 +157,7 @@ Tools/pack-repo.sh                    旧分层打包参考（workflow 已改为
 | 公钥 | `dllkids-feed.pub.pem`（ECDSA P-256，预装，apk 据此验签） |
 | SDK / 架构段 | `25.12` / `aarch64_cortex-a53`（本机 `DISTRIB_ARCH`） |
 
-等价于官方 setup 脚本的静态落地版：源与公钥都进镜像，不依赖首启联网跑脚本，也不改线上 distfeeds；与 p27 本地源并存互不覆盖。删 `customfeeds.list` 即回退官方源。
+等价于官方 setup 脚本的静态落地版：源与公钥都进镜像，不依赖首启联网跑脚本，也不改线上 distfeeds；与 p28 本地源并存互不覆盖。删 `customfeeds.list` 即回退官方源。
 
 BTF **不预装**：官方脚本按 `uname -r` 装 `vmlinux-btf-<内核版本>`，版本强绑定容易错位，需要时再 `apk add vmlinux-btf`。
 
