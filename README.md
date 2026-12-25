@@ -11,14 +11,14 @@
 | 分区布局 | p18=`rootfs`（普通固件 / IMWrt 槽 A）、p27=`rootfs_1`（过渡固件槽 B）、p28=3GiB 离线 kmod 源、p29=剩余空间数据盘 |
 | 发布规则 | 每变体只保留最新 1 条时间戳 Release/Tag，另保留 `{config}-latest` 浮动标签；最近产物以 GitHub Releases 为准 |
 | 主题 | Vantage v1.3.3（首启即生效，bootstrap 留作回退） |
-| 代理面板 | DaeStudio（`daed-next` v2.0.9）+ dae v2.1.3 内核与分流库，全量入镜像 |
+| 代理面板 | 不预装（纯净底座；无 DaeStudio / 无代理插件） |
 
 ## 两套变体
 
 | 变体 | 配置名 | 差异 |
 |---|---|---|
 | WiFi-YES | `ax1800pro-wifi-yes` | 无线栈完整；无线固件用上游默认 `ath11k-firmware-ipq6018`，`wpad-openssl` 作 AP/STA 提供者 |
-| WiFi-NO | `ax1800pro-wifi-no` | 只剔无线驱动族 / 无线固件 / 板级校准；保留 `cfg80211`、`mac80211` 空协议栈与 `iw`/`regdb`，LuCI 网络页正常，但不产生无线设备；有线、USB、存储、代理链不动 |
+| WiFi-NO | `ax1800pro-wifi-no` | 只剔无线驱动族 / 无线固件 / 板级校准；保留 `cfg80211`、`mac80211` 空协议栈与 `iw`/`regdb`，LuCI 网络页正常，但不产生无线设备；有线、USB、存储、全量 kmod 支持不动 |
 
 ## 技术栈
 
@@ -30,10 +30,9 @@
 | 包后端 | apk（APKv3 体系，`apk-openssl` 钉 openssl 后端，剔 mbedtls / wolfssl 变体） |
 | iproute2 | `ip-full` 替换默认 `ip-tiny`（同 PROVIDES=ip，互斥）；`tc` 保持默认 |
 | 主题 | `luci-theme-vantage` v1.3.3，包内 uci-defaults 首装写 `luci.main.mediaurlbase=/luci-static/vantage`，重装不覆盖管理员选择 |
-| 代理 | `daed-next`（Go 源码编译面板，`:2023`）+ `luci-app-daed-next`（LuCI 入口 / ubus）+ `daestudio-runtime`（dae v2.1.3 内核 + geoip/geosite + `/etc/init.d/dae`） |
 | 分区 | 内核槽 **12M**（12288k，workflow 打补丁），写入 GPT 的 p16（64MiB 槽）；rootfs 走 squashfs，写入槽 A 的 p18（1938MiB），不受原厂 eMMC 分区表限制 |
 | 内存 | `zram-swap`（默认内存一半，1GB → 512MiB，不写死小值） |
-| BTF | 保留完整调试信息 + `.BTF` 段（`DEBUG_INFO_REDUCED` 必须关）；dae 的 CO-RE 依赖它 |
+| BTF | 保留完整调试信息 + `.BTF` 段（`DEBUG_INFO_REDUCED` 必须关）；供 eBPF / 内核追踪使用 |
 | Feeds | 精选 packages / luci / routing；不拉 telephony / video / pon |
 | 诊断底座 | `xdp-sockets-diag`、`inet-diag`、`netlink-diag`；`xdp-sockets-diag` 必须连 `CONFIG_KERNEL_XDP_SOCKETS=y` 一起钉，否则被 defconfig 静默丢弃 |
 
@@ -42,18 +41,14 @@
 - **中文 / LuCI**：`luci`、`luci-ssl`、`luci-i18n-base-zh-cn`、`LUCI_LANG_zh_Hans`、`luci-theme-bootstrap`（回退）、`luci-app-firewall`
 - **主题**：`luci-theme-vantage`
 - **包管理**：`luci-app-package-manager`（图形装卸 / 源管理）
-- **代理栈**：
-  - `daed-next`：`/usr/bin/daed-next`、`/etc/init.d/daed-next`（procd，`:2023`）、`/etc/init.d/daestudio`、`/etc/config/daestudio`
-  - `luci-app-daed-next`：「服务 → DaeStudio 面板」、`/usr/libexec/rpcd/luci.daestudio`、静态资源
-  - `daestudio-runtime`：`/usr/bin/dae`（34MB）、`/usr/share/dae/{geoip,geosite}.dat`（25MB）、`/etc/init.d/dae`、`/etc/config/dae`
-  - 底座 kmod 全 `=y`：`kmod-tun`、`kmod-nft-tproxy`、`kmod-sched-bpf`、`kmod-veth`（`kmod-sched-core`、`kmod-inet-diag` 原本就在）
-  - 运行期依赖已钉：`curl` + `libcurl4`（订阅抓取）、`ca-bundle`（证书）、`cgi-io`（面板上传）
+- **纯净底座**：不预装 DaeStudio / `daed-next` / `luci-app-daed-next` / `daestudio-runtime` / `dae` 及任何代理插件
+- **全量内核 / kmod 支持**：不因移除代理裁剪内核或 kmod；`kmod-tun`、`kmod-nft-tproxy`、`kmod-sched-bpf`、`kmod-veth` 等保持 `=y`，其余可选 kmod 继续 `=m` 离线包
 - **网页终端**：`ttyd`、`luci-app-ttyd`、`luci-i18n-ttyd-zh-cn`
 - **QoS**：`luci-app-sqm`、`sqm-scripts`（纯用户态 + tc + cake + ifb）
 - **命令行工具**：`wget-ssl`、`curl`、`ucode-mod-math`、`flock`、`coreutils`(+`timeout`)、`jsonfilter`、`ca-bundle`、`openssl-util`、`coreutils-base64`
 - **存储 / 内存**：`block-mount`、`usb-storage`(+`uas`)、ext4/vfat/exfat/ntfs3、`e2fsprogs`、`zram-swap`
 
-已移除、不再编进固件的：MaoFan 四件套、`luci-theme-argon`、`luci-app-daede` / `daed`、`luci-app-openclash`、`luci-compat`。
+已移除、不再编进固件的：MaoFan 四件套、`luci-theme-argon`、`luci-app-daede` / `daed`、`luci-app-openclash`、`luci-compat`、DaeStudio 代理栈（`daed-next` / `luci-app-daed-next` / `daestudio-runtime` / `dae`）。
 
 ## 刷机与首次使用
 
@@ -62,13 +57,6 @@
 - 首次开机后：
   1. 设 root 密码（LuCI 首页黄条或 `passwd`）
   2. 无线 SSID / 密码在「网络 → 无线」；`wifi-default` 已预置首启落参
-  3. 面板：LuCI「服务 → DaeStudio 面板」，或直接 `http://192.168.1.1:2023`
-- **DaeStudio 使用要点**
-  - 内核已内置，不需要联网自举；面板里选 LAN 网卡 → 导订阅 / 节点 → 保存应用，dae 才会真正起
-  - 配置落 `/etc/dae/config.dae`（面板写）、`/etc/config/daestudio`（面板选项），节点与快照在 `/etc/dae/daed-next`
-  - `/etc/init.d/dae` 在缺配置或无 `/sys/kernel/btf/vmlinux` 时**静默不启动**，不是故障
-  - 日志：`/var/log/dae/dae.log`；面板起不来看 `logread | grep daed-next`
-  - `:2023` 只应在 LAN 侧访问，别在 WAN 上放行
 
 ## 构建入口
 
@@ -111,7 +99,7 @@
 .github/workflows/WRT-TEST.yml        单选入口（下拉 YES/NO，可 TEST）
 .github/workflows/QCA-ALL.yml         并行入口（matrix 双变体，每周一 08:00 定时 + 手动）
 
-Config/ax1800pro-base.txt             共用基线（平台/设备/主题/代理栈/存储/ZRAM/SQM…）
+Config/ax1800pro-base.txt             共用基线（平台/设备/主题/存储/ZRAM/SQM/全量 kmod…）
 Config/ax1800pro-wifi-yes.txt         WiFi 变体碎片（wpad-openssl）
 Config/ax1800pro-wifi-no.txt          NoWiFi 窄裁碎片（剔无线族，留空协议栈）
 Config/target_kmod.txt                kmod 包名基准表（486 / NO 471）
@@ -124,8 +112,6 @@ Scripts/kmod-*.py                     kmod 脚本：展开 / 闭环 / 反提 / �
 Scripts/verify-pins.py                钉选包两层落地校验（CI 阻断）
 
 package/luci-theme-vantage            Vantage 主题外壳（本地打包，v1.3.3）
-package/luci-app-daed-next            DaeStudio 面板（daed-next v2.0.9，源码编译）+ LuCI 入口
-package/daestudio-runtime             dae v2.1.3 内核 + geoip/geosite + /etc/init.d/dae（官方 arm64 包）
 
 files/etc/config/fstab                p28 离线源 + p29 数据盘开机自动挂载
 files/etc/init.d/wifi-default         首启无线预置（START=98，no 变体剔除）
@@ -163,7 +149,6 @@ BTF **不预装**：官方脚本按 `uname -r` 装 `vmlinux-btf-<内核版本>`�
 
 - **apk 数据库锁**：`ERROR: Unable to lock database: Resource temporarily unavailable` 通常是另一个 apk 进程在跑（LuCI 软件包页刷新也占锁）。先 `ps w | grep "[a]pk"` 确认；确实卡死才 `kill` + `rm -f /lib/apk/db/lock`，正常情况等它跑完即可。
 - **zip 包解包**：`PKG_UNPACK` 必须带文件路径（`unzip -o -q $(DL_DIR)/$(PKG_SOURCE) -d $(PKG_BUILD_DIR)`）；只写 `-d` 会让 unzip 无输入、报 Usage 退 10。
-- **Go 包与 toolchain 行**：`daed-next` 上游 `go.mod` 只有 `module/go/toolchain` 三行、无第三方依赖，但 `toolchain go1.27.4` 会强制拉工具链；`Build/Prepare` 里 sed 掉这行，交给 OpenWrt 自带 golang 直编（代码用到 `crypto/pbkdf2`，工具链须 ≥1.24）。
 - **本地包与 feed 同名**：`immortalwrt/luci` 自带 `luci-theme-argon`、`luci-app-openclash` 等，`feeds install -a` 会在 `package/feeds/luci/` 建同名链接；workflow 在拷入本地包前按包名清理，否则 duplicate package。
 - **Makefile 打包**：recipe 里避免 shell `for` / `while` 循环变量（`$$f`），用逐文件显式 `INSTALL_BIN` / `CP`；历史上循环变量落空导致 rpcd 文件缺失。
 - **内核槽硬阻断**：内核超 12M 槽实测失败即阻断发版，不自动裁功能。

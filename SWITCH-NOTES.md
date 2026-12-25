@@ -114,3 +114,10 @@
 - **新增「刷机与首次使用」**：产物形态（无 factory.bin）、不勾保留配置的理由、root 密码 / 无线 / 面板三步、面板日志与端口暴露边界。
 - **「已知项」补本轮踩的坑**：apk 数据库锁的判别顺序（先看进程，别急着删锁）、zip 包 `PKG_UNPACK` 必须带文件路径、`daed-next` 的 `toolchain` 行处理与 Go ≥1.24 前提。
 - **删除过时条目**：argon 的 `luci.mk` 打包说明、MaoFan 相关描述、27776k 镜像槽限制的说法。
+
+## 十三、第十轮变更：移除 DaeStudio 代理栈，恢复纯净底座
+
+- **删包**：移除 `package/luci-app-daed-next`（`daed-next` + `luci-app-daed-next`）与 `package/daestudio-runtime`（`dae` 内核、geoip/geosite、`/etc/init.d/dae`）；`package/` 只保留 `luci-theme-vantage`。
+- **配置**：`Config/ax1800pro-base.txt` 去掉 `daed-next`、`luci-app-daed-next`、`daestudio-runtime` 三项，业务包只剩主题外壳，固件不带代理面板或代理插件。
+- **保留全量内核 / kmod 支持**：`kmod-tun`、`kmod-nft-tproxy`、`kmod-sched-bpf`、`kmod-veth`、`ip-full`、BTF、`xdp-sockets-diag` / `inet-diag` / `netlink-diag` 等全部保留；四张 kmod 基准表与 `verify-pins` / `kmod-verify-artifacts` 强校验不放宽、不跳过。
+- **口径**：README / Release 正文同步为「纯净底座（无代理面板/无 DaeStudio）+ 全量内核与 kmod 支持」。
