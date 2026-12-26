@@ -660,20 +660,13 @@ jobs:
           body: |
             京东云亚瑟 AX1800 Pro · 底座固件（无 NSS）· ${{ endsWith(env.WRT_CONFIG,'-no') && 'NoWiFi' || 'WiFi' }} 变体
 
-            源码：${{ env.WRT_REPO }} @ ${{ env.WRT_BRANCH }} (${{ env.SRC_HASH }})
-            Run：${{ github.run_id }}
-            平台：qualcommax / ipq60xx / jdcloud_re-ss-01
-            内核槽：12M ｜ 根分区：eMMC 分区表 ｜ BTF：保留
-            主题：Vantage v1.3.3 ｜ 纯净底座（无代理面板/无 DaeStudio）｜ 全量内核与 kmod 支持 ｜ DNS：dnsmasq-full ｜ U盘层：ext4 + vfat + exfat + ntfs3
-            无线：${{ endsWith(env.WRT_CONFIG,'-no') && 'NoWiFi（已剔除无线驱动/固件/板级数据）' || 'WiFi（上游默认 ath11k-firmware-ipq6018）' }}
-            NSS：全部关闭
-
-            刷机用 *sysupgrade.bin（LuCI 系统升级 / 保留配置）；首次或救砖走 *initramfs-uImage.itb
-            （U-Boot 内存启动）。本 target 不产 factory.bin，别按 factory 找文件。
-            系统盘：p16 内核 + p18 rootfs（普通固件槽 A，过渡安装器直接写入 /dev/mmcblk0p18）；过渡固件保留在 p17+p27。
-            分区：p28 固定 3GiB（离线 kmod 源，启动后挂载 /mnt/mmcblk0p28），p29 剩余空间数据盘（启动后自动挂载 /mnt/mmcblk0p29），p27 为过渡固件槽 B。
-            kmod-*.zip 为同批离线包（顶层 packages/）；过渡固件安装器会自动解压到 /mnt/mmcblk0p28/，apk 本地源固定为 /mnt/mmcblk0p28/packages/packages.adb。kmod 与固件同批产出，换固件后需重下。
-
+            - 源码：${{ env.WRT_REPO }} @ ${{ env.WRT_BRANCH }} (${{ env.SRC_HASH }})，Run：${{ github.run_id }}
+            - 平台：qualcommax / ipq60xx / jdcloud_re-ss-01；内核槽 12M，根分区 eMMC，BTF 保留。
+            - 系统：Vantage v1.3.3；纯净底座（无 DaeStudio / 代理面板）；全量内核与 kmod 支持；DNS 使用 dnsmasq-full。
+            - 无线：${{ endsWith(env.WRT_CONFIG,'-no') && 'NoWiFi（已剔除无线驱动/固件/板级数据）' || 'WiFi（上游默认 ath11k-firmware-ipq6018）' }}；NSS 全关。
+            - 分区：p16 内核 + p18 rootfs（槽 A）；p27 过渡固件；p28 固定 3GiB 离线 kmod 源；p29 剩余空间数据盘。
+            - 刷写统一使用 ax1800pro-transition 过渡固件安装器；细节见 [README.md](https://github.com/leileia-bot/ax1800pro-IMWrt/blob/main/README.md)，改动与踩坑见 [CHANGELOG.md](https://github.com/leileia-bot/ax1800pro-IMWrt/blob/main/CHANGELOG.md)。
+            - 产物：*squashfs-sysupgrade.bin（升级）、*initramfs-uImage.itb（救砖）、同批 kmod-*.zip；本 target 不产 factory.bin。
       - name: 更新 latest 标签
         if: ${{ success() && !inputs.WRT_TEST }}
         env:

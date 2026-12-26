@@ -4,6 +4,8 @@
 
 京东云亚瑟 AX1800 Pro（`jdcloud_re-ss-01`，qualcommax / ipq60xx，IPQ6000 四核 A53，1GB RAM / eMMC / 1×USB3.0）的 ImmortalWrt 固件仓库。源码基线 **`immortalwrt/immortalwrt` master**，单一栈路线：**无 NSS**、开源 `ath11k-ahb`、nftables/fw4、`dnsmasq-full`、apk 包后端。
 
+详细改动、组件清理与踩坑记录见 [CHANGELOG.md](CHANGELOG.md)。
+
 **当前口径**（2026-12-25，以 `main` 代码为准）
 
 | 项 | 值 |
@@ -48,7 +50,7 @@
 - **命令行工具**：`wget-ssl`、`curl`、`ucode-mod-math`、`flock`、`coreutils`(+`timeout`)、`jsonfilter`、`ca-bundle`、`openssl-util`、`coreutils-base64`
 - **存储 / 内存**：`block-mount`、`usb-storage`(+`uas`)、ext4/vfat/exfat/ntfs3、`e2fsprogs`、`zram-swap`
 
-已移除、不再编进固件的：MaoFan 四件套、`luci-theme-argon`、`luci-app-daede` / `daed`、`luci-app-openclash`、`luci-compat`、DaeStudio 代理栈（`daed-next` / `luci-app-daed-next` / `daestudio-runtime` / `dae`）。
+不预装 DaeStudio / daed / OpenClash / argon 等第三方代理、桌面与主题；历史清理清单见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 刷机与首次使用
 
@@ -107,6 +109,7 @@ Config/target_builtin.txt             内建包基准表（212）
 Config/target_module.txt              独立模块基准表（657 / NO 643）
 Config/kmod-cut-extra.txt             无硬件驱动精确剔除名单
 Config/kmod-audit-guide.md            kmod 隐式依赖与 .ko 对账体系说明
+CHANGELOG.md                          修改、清理与踩坑记录
 
 Scripts/kmod-*.py                     kmod 脚本：展开 / 闭环 / 反提 / 对账 / 强校验 / 筛查
 Scripts/verify-pins.py                钉选包两层落地校验（CI 阻断）
@@ -144,14 +147,3 @@ Tools/pack-repo.sh                    旧分层打包参考（workflow 已改为
 等价于官方 setup 脚本的静态落地版：源与公钥都进镜像，不依赖首启联网跑脚本，也不改线上 distfeeds；与 p28 本地源并存互不覆盖。删 `customfeeds.list` 即回退官方源。
 
 BTF **不预装**：官方脚本按 `uname -r` 装 `vmlinux-btf-<内核版本>`，版本强绑定容易错位，需要时再 `apk add vmlinux-btf`。
-
-## 已知项与踩过的坑
-
-- **apk 数据库锁**：`ERROR: Unable to lock database: Resource temporarily unavailable` 通常是另一个 apk 进程在跑（LuCI 软件包页刷新也占锁）。先 `ps w | grep "[a]pk"` 确认；确实卡死才 `kill` + `rm -f /lib/apk/db/lock`，正常情况等它跑完即可。
-- **zip 包解包**：`PKG_UNPACK` 必须带文件路径（`unzip -o -q $(DL_DIR)/$(PKG_SOURCE) -d $(PKG_BUILD_DIR)`）；只写 `-d` 会让 unzip 无输入、报 Usage 退 10。
-- **本地包与 feed 同名**：`immortalwrt/luci` 自带 `luci-theme-argon`、`luci-app-openclash` 等，`feeds install -a` 会在 `package/feeds/luci/` 建同名链接；workflow 在拷入本地包前按包名清理，否则 duplicate package。
-- **Makefile 打包**：recipe 里避免 shell `for` / `while` 循环变量（`$$f`），用逐文件显式 `INSTALL_BIN` / `CP`；历史上循环变量落空导致 rpcd 文件缺失。
-- **内核槽硬阻断**：内核超 12M 槽实测失败即阻断发版，不自动裁功能。
-- **持久 overlay**：无独立 `rootfs_data` 分区时 fstools 在 rootfs 尾部建 loop 镜像兜底，默认 f2fs，需要 `kmod-loop` + `kmod-fs-f2fs` + `f2fs-tools`；缺任一环 overlay 降级 tmpfs，装包重启即丢。
-- **NoWiFi 空栈**：保留 `cfg80211` / `mac80211` 是为 LuCI 网络页的 iwinfo 链；不产生无线设备，`wpad-openssl` 剔除但保留 `hostapd-common`。
-- **基线浮动**：跟随 immortalwrt master，内核大版本与包名可能变；`generic/config-6.*` 缺失或提供者不全时编译会显式报错退出。
