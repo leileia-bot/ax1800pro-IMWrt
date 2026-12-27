@@ -58,7 +58,7 @@
 
 - 首次开机后：
   1. 设 root 密码（LuCI 首页黄条或 `passwd`）
-  2. 无线 SSID / 密码在「网络 → 无线」；`wifi-default` 已预置首启落参
+  2. 无线 SSID / 密码在「网络 → 无线」；`wifi-default` 已预置首启落参（5G CN 信道 36 HE80 / 2.4G CN 信道 1 HE20，双频同名 SSID，WPA2-PSK 密码 `12345678`）
 
 ## 构建入口
 

@@ -16,3 +16,4 @@
 - **持久 overlay**：无独立 `rootfs_data` 分区时 fstools 在 rootfs 尾部建 loop 镜像兜底，默认 f2fs，需要 `kmod-loop` + `kmod-fs-f2fs` + `f2fs-tools`；缺任一环 overlay 降级 tmpfs，装包重启即丢。
 - **NoWiFi 空栈**：保留 `cfg80211` / `mac80211` 是为 LuCI 网络页的 iwinfo 链；不产生无线设备，`wpad-openssl` 剔除但保留 `hostapd-common`。
 - **基线浮动**：跟随 immortalwrt master，内核大版本与包名可能变；`generic/config-6.*` 缺失或提供者不全时编译会显式报错退出。
+- **统一 WiFi 默认值**：`wifi-default` 首启无线落参保持 5G CN 信道 36 HE80、2.4G CN 信道 1 HE20，并统一 AP 为 WPA2-PSK 密码 `12345678`。

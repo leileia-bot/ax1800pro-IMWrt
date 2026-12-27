@@ -147,6 +147,9 @@ jobs:
           if [ "$WIFI_MODE" = "no" ]; then
             rm -f ./files/etc/rc.local
             rm -f ./files/etc/init.d/wifi-default ./files/etc/rc.d/S98wifi-default
+          else
+            grep -q "key='12345678'" ./files/etc/init.d/wifi-default && grep -q "encryption='psk2'" ./files/etc/init.d/wifi-default || { echo "失败: IMWrt WiFi 默认密码未统一为 12345678"; exit 1; }
+            grep -q "channel='36'" ./files/etc/init.d/wifi-default && grep -q "channel='1'" ./files/etc/init.d/wifi-default || { echo "失败: IMWrt WiFi 5G/2.4G 默认信道缺失"; exit 1; }
           fi
           grep -Fq 'file:///mnt/mmcblk0p28/packages/packages.adb' ./files/etc/apk/repositories.d/local-emmc.list \
             || { echo "失败: 缺少 p28 本地 kmod 源 local-emmc.list"; exit 1; }
