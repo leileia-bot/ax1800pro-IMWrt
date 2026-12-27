@@ -62,12 +62,12 @@
 
 ## 构建入口
 
-编译逻辑全在公用核心，入口只负责选配置 / 拉矩阵。**没有 push / pull_request 触发**；`WRT-TEST` 仅手动 `workflow_dispatch`，`QCA-ALL` 支持手动并带**每周一北京时间 08:00** 的定时构建（cron `0 0 * * 1`）。
+编译逻辑全在公用核心，入口只负责选配置 / 拉矩阵。**没有 push / pull_request 触发**；`WRT-TEST` 仅手动 `workflow_dispatch`，`QCA-ALL` 支持手动并带**每月 1 日北京时间 08:00** 的定时构建（cron `0 0 1 * *`）。
 
 | 工作流 | 作用 |
 |---|---|
 | `WRT-TEST` | 单选入口，下拉 YES / NO 编一个；`TEST=true` 时只出 `.config` 做冲突筛查（约 3 分钟） |
-| `QCA-ALL` | 并行入口，matrix 同时跑 YES + NO，一次出两套；支持手动触发，并按 cron `0 0 * * 1` 每周一 08:00（北京时间）自动编译 |
+| `QCA-ALL` | 并行入口，matrix 同时跑 YES + NO，一次出两套；支持手动触发，并按 cron `0 0 1 * *` 每月 1 日 08:00（北京时间）自动编译 |
 | `WRT-CORE` | `workflow_call` 公用核心，不在 Actions 页面直接运行 |
 
 入口参数：`CONFIG`（变体，仅 WRT-TEST 下拉）、`SOURCE` / `BRANCH`（默认 `immortalwrt/immortalwrt` / `master`）、`PACKAGE`（逐行转成 `CONFIG_PACKAGE_<pkg>=y`，留空不追加）、`TEST`（只出配置）。
@@ -99,7 +99,7 @@
 ```
 .github/workflows/WRT-CORE.yml        公用编译核心（workflow_call）
 .github/workflows/WRT-TEST.yml        单选入口（下拉 YES/NO，可 TEST）
-.github/workflows/QCA-ALL.yml         并行入口（matrix 双变体，每周一 08:00 定时 + 手动）
+.github/workflows/QCA-ALL.yml         并行入口（matrix 双变体，每月 1 日 08:00 定时 + 手动）
 
 Config/ax1800pro-base.txt             共用基线（平台/设备/主题/存储/ZRAM/SQM/全量 kmod…）
 Config/ax1800pro-wifi-yes.txt         WiFi 变体碎片（wpad-openssl）
