@@ -10,7 +10,7 @@
 
 | 项 | 值 |
 |---|---|
-| 分区布局 | p18=`rootfs`（普通固件 / IMWrt 槽 A）、p27=`rootfs_1`（过渡固件槽 B）、p28=3GiB 离线 kmod 源、p29=剩余空间数据盘 |
+| 分区布局 | 统一 IMWrt GPT：p16 `0:HLOS` 槽 A 内核、p17 `0:HLOS_1` 槽 B 内核、p18=`rootfs`（1938MiB）、p19=`rootfs_data`（20MiB overlay）、p20=`rootfs_1`（1GiB 过渡固件）、p21 swap（2.5GiB）、p22=`UserData` 自适应（离线 kmod 源 + 数据盘） |
 | 发布规则 | 每变体只保留最新 1 条时间戳 Release/Tag，另保留 `{config}-latest` 浮动标签；最近产物以 GitHub Releases 为准 |
 | 主题 | Vantage v1.3.3（首启即生效，bootstrap 留作回退） |
 | 代理面板 | 不预装（纯净底座；无 DaeStudio / 无代理插件） |
@@ -32,7 +32,7 @@
 | 包后端 | apk（APKv3 体系，`apk-openssl` 钉 openssl 后端，剔 mbedtls / wolfssl 变体） |
 | iproute2 | `ip-full` 替换默认 `ip-tiny`（同 PROVIDES=ip，互斥）；`tc` 保持默认 |
 | 主题 | `luci-theme-vantage` v1.3.3，包内 uci-defaults 首装写 `luci.main.mediaurlbase=/luci-static/vantage`，重装不覆盖管理员选择 |
-| 分区 | 内核槽 **12M**（12288k，workflow 打补丁），写入 GPT 的 p16（64MiB 槽）；rootfs 走 squashfs，写入槽 A 的 p18（1938MiB），不受原厂 eMMC 分区表限制 |
+| 分区 | 内核槽 **12M**（12288k，workflow 打补丁），写入 GPT 的 p16（64MiB 槽）；rootfs 走 squashfs，写入槽 A 的 p18（1938MiB）；overlay 为 p19 ext4，离线 kmod/数据盘为 p22 UserData，swap 为 p21 |
 | 内存 | `zram-swap`（默认内存一半，1GB → 512MiB，不写死小值） |
 | BTF | 保留完整调试信息 + `.BTF` 段（`DEBUG_INFO_REDUCED` 必须关）；供 eBPF / 内核追踪使用 |
 | Feeds | 精选 packages / luci / routing；不拉 telephony / video / pon |
@@ -54,7 +54,7 @@
 
 ## 刷机与首次使用
 
-本仓库只负责编译并发布 IMWrt 固件（`*squashfs-sysupgrade.bin`、`*initramfs-uImage.itb`）及同批 kmod，不维护独立刷机流程。**刷写统一通过 [ax1800pro-transition](https://github.com/leileia-bot/ax1800pro-transition#imwrt-单独说明) 过渡固件的「服务 → 固件安装器」完成**：选择 WiFi-YES / WiFi-NO 变体后，安装器会下载对应变体的最新 Release，写入 p16 内核和 p18 rootfs（直接解包 sysupgrade 的 kernel/root 写入），并处理 p28 离线 kmod 源与 p29 数据盘，p27 过渡固件保留。刷前备份 p15 ART 和 eMMC 重要数据。
+本仓库只负责编译并发布 IMWrt 固件（`immortalwrt-qualcommax-ipq60xx-jdcloud_re-ss-01-squashfs-sysupgrade.bin`、`*initramfs-uImage.itb`）及同批 `kmod-*.zip`，不维护独立刷机流程。**刷写使用 ax1800pro-bootkit 过渡固件「固件安装器 → IMWrt WiFi-YES/NO」完成**：选择变体后，安装器下载对应变体的最新 Release，写入 p16 内核和 p18 rootfs（直接解包 sysupgrade 的 kernel/root 写入），格式化 p19 `rootfs_data` overlay，初始化 p21 swap，并把同批 kmod 解压到 p22 UserData 的 `packages/`（保留 UserData 数据），p20 `rootfs_1` 过渡固件保留。刷前备份 p15 ART 和 eMMC 重要数据。
 
 - 首次开机后：
   1. 设 root 密码（LuCI 首页黄条或 `passwd`）
@@ -116,9 +116,9 @@ Scripts/verify-pins.py                钉选包两层落地校验（CI 阻断）
 
 package/luci-theme-vantage            Vantage 主题外壳（本地打包，v1.3.3）
 
-files/etc/config/fstab                p28 离线源 + p29 数据盘开机自动挂载
+files/etc/config/fstab                p22 UserData 离线源/数据盘 + p21 swap 自动配置
 files/etc/init.d/wifi-default         首启无线预置（START=98，no 变体剔除）
-files/etc/apk/repositories.d/local-emmc.list  内置 p28 本地 kmod 源（/mnt/mmcblk0p28/packages/packages.adb）
+files/etc/apk/repositories.d/local-emmc.list  内置 p22 本地 kmod 源（/mnt/mmcblk0p22/packages/packages.adb）
 files/etc/apk/repositories.d/customfeeds.list  第三方 dllkids 源
 files/etc/apk/keys/dllkids-feed.pub.pem        第三方源验签公钥（ECDSA P-256）
 
@@ -129,10 +129,11 @@ Tools/pack-repo.sh                    旧分层打包参考（workflow 已改为
 
 ## 内置 eMMC 离线源与数据盘
 
-- p28（固定 3GiB，ext4）：IMWrt 离线 kmod 源。过渡固件安装 IMWrt 时会先清空旧 `packages/`，再把同批 `kmod-*.zip` 解压到 p28 根目录生成新的 `packages/`，开机自动挂载 `/mnt/mmcblk0p28`。
-- 本地源固定为 `/etc/apk/repositories.d/local-emmc.list`：`file:///mnt/mmcblk0p28/packages/packages.adb`；**源 URL 必须直接指向索引文件**，只写目录 apk 会去找 `APKINDEX.tar.gz`。
-- p29（按实际 eMMC 容量填满剩余空间，ext4）：数据盘，安装时格式化为空盘，开机自动挂载 `/mnt/mmcblk0p29`。
-- p27（固定 1GiB）：过渡固件槽 B rootfs，安装 IMWrt 时不动；p18 是普通固件/IMWrt 槽 A rootfs，过渡安装器直接写入这里。
+- p22（`UserData`，自适应剩余空间，ext4）：离线 kmod 源与数据盘合一。过渡固件安装 IMWrt 时保留 UserData 数据，把同批 `kmod-*.zip` 解压到其根目录生成新的 `packages/`，开机自动挂载 `/mnt/mmcblk0p22`。
+- 本地源固定为 `/etc/apk/repositories.d/local-emmc.list`：`file:///mnt/mmcblk0p22/packages/packages.adb`；**源 URL 必须直接指向索引文件**，只写目录 apk 会去找 `APKINDEX.tar.gz`。
+- p19（固定 20MiB，ext4）：`rootfs_data` overlay，安装 IMWrt 时由安装器格式化为空盘，OpenWrt 启动后自动挂载为根文件系统 overlay。
+- p21（固定 2.5GiB）：swap，安装器已 `mkswap`，fstab 启动时启用。
+- p20（固定 1GiB）：`rootfs_1` 过渡固件槽 B rootfs，安装 IMWrt 时不动；p18 是普通固件/IMWrt 槽 A rootfs，安装器直接写入这里。
 - 不再启用 U 盘 `usb-repo` 自动扫描，也不生成 `local-usb.list`；第三方 dllkids 源仍由 `customfeeds.list` 提供，互不覆盖。
 - kmod 与固件同批产出，换固件后要重下；跨内核版本 vermagic 不匹配会 `invalid module format`。
 
@@ -144,6 +145,6 @@ Tools/pack-repo.sh                    旧分层打包参考（workflow 已改为
 | 公钥 | `dllkids-feed.pub.pem`（ECDSA P-256，预装，apk 据此验签） |
 | SDK / 架构段 | `25.12` / `aarch64_cortex-a53`（本机 `DISTRIB_ARCH`） |
 
-等价于官方 setup 脚本的静态落地版：源与公钥都进镜像，不依赖首启联网跑脚本，也不改线上 distfeeds；与 p28 本地源并存互不覆盖。删 `customfeeds.list` 即回退官方源。
+等价于官方 setup 脚本的静态落地版：源与公钥都进镜像，不依赖首启联网跑脚本，也不改线上 distfeeds；与 p22 本地源并存互不覆盖。删 `customfeeds.list` 即回退官方源。
 
 BTF **不预装**：官方脚本按 `uname -r` 装 `vmlinux-btf-<内核版本>`，版本强绑定容易错位，需要时再 `apk add vmlinux-btf`。

@@ -8,20 +8,17 @@ config global
 	option check_fs '0'
 	option delay_root '0'
 
-# p28 内置 eMMC 离线源分区（ext4，固定 3GiB，卷标 p28-source）：
-# 过渡固件安装 IMWrt 时把同批 kmod 解压到此分区根目录并保留 packages/，apk 本地源指向它。
+# p22 UserData：内置 eMMC 离线 kmod 源与数据盘（ext4，卷标 UserData，按实际容量填满剩余空间）：
+# 过渡固件安装 IMWrt 时把同批 kmod 解压到 UserData 根目录生成 packages/，apk 本地源指向它；
+# 安装器保留该分区数据，系统启动后自动挂载到 /mnt/mmcblk0p22。
 config mount
-	option target '/mnt/mmcblk0p28'
-	option device '/dev/mmcblk0p28'
+	option target '/mnt/mmcblk0p22'
+	option device '/dev/mmcblk0p22'
 	option enabled '1'
 	option enabled_fsck '1'
 	option options 'rw,noatime'
 
-# p29 内置 eMMC 数据盘（ext4，卷标 p29-data，按实际容量填满剩余空间）：
-# 过渡固件安装 IMWrt 时格式化为空盘，系统启动后自动挂载为数据盘。
-config mount
-	option target '/mnt/mmcblk0p29'
-	option device '/dev/mmcblk0p29'
+# p21 swap（2.5GiB，过渡固件安装器已 mkswap）：
+config swap
+	option device '/dev/mmcblk0p21'
 	option enabled '1'
-	option enabled_fsck '1'
-	option options 'rw,noatime'
