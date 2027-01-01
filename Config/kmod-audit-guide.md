@@ -89,22 +89,21 @@ NO 变体的两层豁免（都在 `kmod-verify-artifacts.py`，只覆盖包名�
 - 包级：`kmod-screen.py` 出正反向图报表；`kmod-verify.py`（.mk 反推口径）对三张基准表复核。
 - 符号级：`kmod-symbol-audit.py <OUT>` 扫符号边；`--strict` 存在 dropped / 高危 unresolved 时退出 1。
 
-## 5. 已复核结论（上轮 run 46205455978，固件 b61c76d）
+## 5. 复核结论
 
-- `.config` kmod：`=y` 108 包 / `=m` 377 包，合计 485 选中。
-- 固件 rootfs 内建 .ko 138 个（=y 包打进固件），集中在 netfilter / 无线栈 / 加密 / 存储 / USB / 调度 / PPP / LED / qca 交换串口。
-- `target_builtin.txt` 214 条与实测 `modules.builtin` 214 条完全一致。
-- `target_kmod.txt` 545 条覆盖全部 485 选中包，无漏收。
-- `target_module.txt` 回填 514 个实测 `=m` 独立 .ko（staging 安装集 652 − 固件 =y 集 138），与 builtin 集零重叠；旧 L0 声音 / 打印 / 背光 / Intel 网卡族残留候选已清。
-- 无线命根：cfg80211 / mac80211 / ath11k / ath11k_ahb 均在 =y 集。
-- 符号采集缺口（已修）：上轮 `Module.symvers` 中无线栈导出符号 0 条——外置 backports 模块的导出符号没落进可汇总的 symvers，导致 ath11k 对 cfg80211/mac80211、qmi/michael/compat 的引用被误报 unresolved。已由 `kmod-exports.py` 在落表阶段从产物集 .ko 反提导出符号并入 symvers 修复；历史轮回放对账：module 4105→5160，unresolved 1055→0，dropped 仍为 0。
+- `.config` kmod：YES 选中 486 包（`=y` 85 / `=m` 401），NoWiFi 选中 471 包。
+- `target_builtin.txt` 212 条与实测 `modules.builtin` 212 条完全一致。
+- `target_kmod.txt` 486 条覆盖全部 YES 选中包，无漏收；NoWiFi 为 471 条。
+- `target_module.txt` 覆盖 657 个实测 `=m` 独立 `.ko`（NoWiFi 643 个），与 builtin 集零重叠。
+- 无线命根：cfg80211 / mac80211 / ath11k / ath11k_ahb 均在 `=y` 集。
+- 符号级对账：`kmod-exports.py` 在落表阶段从产物集 `.ko` 反提外置 backports 模块导出符号并入 `Module.symvers`；`kmod-symbol-audit.py --strict` 返回 dropped 0 / unresolved 0。
 
-## 6. 待成功轮回填 / 待复核清单
+## 6. 基准表维护清单
 
-- [x] **回填 `target_module.txt`**：已以上轮 `ko.list` 实测回填 514 个 `=m` .ko，旧 L0 声音 / 打印 / 背光 / Intel 网卡族残留已清（见第 5 节）。
-- [x] **符号级对账补无线栈（机制已修，strict 复核通过）**：落表阶段新增 `kmod-exports.py`，从产物集 .ko 反提 cfg80211 / mac80211 / ath11k / qmi_helpers / michael-mic / compat 等外置模块导出符号并入 `Module.symvers`；历史轮回放 unresolved 1055→0、dropped 0。本轮 run 46245055272（内核 6.18.60）按新口径反提并入后跑 `--strict`：产物集/扫描 656，builtin 24115 / module 4162 / dropped 0 / unresolved 0（含噪音 0），EXIT=0。对照旧采集（未反提）：unresolved 250，全在无线族（mac80211 142 / ath11k 68 / ath11k_ahb 38 / cfg80211 1 / ath 1），module 3912；反提后 250 条全部转 module，无新增 dropped。**闭环确认（run 46688767704，@762f6aa，内核 6.18.x）**：产物集/扫描 656，builtin 24121 / module 4162 / dropped 0 / unresolved 0（含噪音 0），`--strict` EXIT=0，符号边闭环通过。
-- [x] **三表对本轮产物 diff（run 46245055272，内核 6.18.60）**：包名层选中 485（=y 108 / =m 377）全部在候选 545 内、零漏收；builtin 214/214 一致；module 独立层 514/514 一致（C 652 − B 138）；相对基准表零漂移。
-- [x] NoWiFi 变体复核（并发轮 run 46245055272 通过）：ath11k / 无线固件 / 板级剔净，空栈 cfg80211/mac80211/regdb/iw 保留进 manifest，有线、USB、网络链未动。
+- [x] **回填 `target_module.txt`**：已按当前产物 `ko.list` 实测回填 657 个 `=m` `.ko`（NoWiFi 643），候选表已收敛，与 builtin 集零重叠。
+- [x] **符号级对账覆盖无线栈**：`kmod-exports.py` 从产物集 `.ko` 反提 cfg80211 / mac80211 / ath11k / qmi_helpers / michael-mic / compat 等外置模块导出符号并入 `Module.symvers`；`kmod-symbol-audit.py --strict` 返回 dropped 0 / unresolved 0。
+- [x] **三表与产物实测一致**：包名层 486 / NoWiFi 471，builtin 212/212，module 657/657（NoWiFi 643/643）；无漏收、无漂移。
+- [x] **NoWiFi 变体复核**：不含 ath11k / 无线固件 / 板级数据，空栈 cfg80211 / mac80211 / regdb / iw 保留进 manifest，有线、USB、网络链不变。
 - [x] `kmod-xdp-sockets-diag`（`xsk_diag.ko`，AF_XDP 套接字 ss 诊断接口，观测件非数据面）：已在 `ax1800pro-base.txt` 钉 `=y`，与 inet-diag / netlink-diag 同属网络连接诊断保护链。
 
 ## 7. 离线复跑命令

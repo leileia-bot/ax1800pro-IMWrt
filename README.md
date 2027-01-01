@@ -50,7 +50,7 @@
 - **命令行工具**：`wget-ssl`、`curl`、`ucode-mod-math`、`flock`、`coreutils`(+`timeout`)、`jsonfilter`、`ca-bundle`、`openssl-util`、`coreutils-base64`
 - **存储 / 内存**：`block-mount`、`usb-storage`(+`uas`)、ext4/vfat/exfat/ntfs3、`e2fsprogs`、`zram-swap`
 
-不预装 DaeStudio / daed / OpenClash / argon 等第三方代理、桌面与主题；历史清理清单见 [CHANGELOG.md](CHANGELOG.md)。
+不预装 DaeStudio / daed / OpenClash / argon 等第三方代理、桌面与主题；组件清理记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 刷机与首次使用
 
@@ -58,7 +58,7 @@
 
 - 首次开机后：
   1. 设 root 密码（LuCI 首页黄条或 `passwd`）
-  2. 无线 SSID / 密码在「网络 → 无线」；`wifi-default` 为首启默认值：5G CN 信道 36 HE80 / 2.4G CN 信道 1 HE20，双频同名 SSID `✈`，WPA2-PSK 密码 `12345678`（早于该改动构建的旧 Release 可能仍为旧默认值，以实际无线配置为准）
+  2. 无线 SSID / 密码在「网络 → 无线」；`wifi-default` 为首启默认值：5G CN 信道 36 HE80 / 2.4G CN 信道 1 HE20，双频同名 SSID `✈`，WPA2-PSK 密码 `12345678`（首次连接以设备实际无线配置为准）
 
 ## 构建入口
 
@@ -124,7 +124,7 @@ files/etc/apk/keys/dllkids-feed.pub.pem        第三方源验签公钥（ECDSA 
 
 Docs/reference-WRT_autocompile.md     外部参考库调研
 Docs/upstream-migration-notes.md      迁官方主线备忘（板级配置快照与定制口径）
-Tools/pack-repo.sh                    旧分层打包参考（workflow 已改为平铺 packages/）
+Tools/pack-repo.sh                    分层打包参考（当前 workflow 使用平铺 packages/）
 ```
 
 ## 内置 eMMC 离线源与数据盘
@@ -133,7 +133,7 @@ Tools/pack-repo.sh                    旧分层打包参考（workflow 已改为
 - 本地源固定为 `/etc/apk/repositories.d/local-emmc.list`：`file:///mnt/mmcblk0p28/packages/packages.adb`；**源 URL 必须直接指向索引文件**，只写目录 apk 会去找 `APKINDEX.tar.gz`。
 - p29（按实际 eMMC 容量填满剩余空间，ext4）：数据盘，安装时格式化为空盘，开机自动挂载 `/mnt/mmcblk0p29`。
 - p27（固定 1GiB）：过渡固件槽 B rootfs，安装 IMWrt 时不动；p18 是普通固件/IMWrt 槽 A rootfs，过渡安装器直接写入这里。
-- 不再启用 U 盘 `usb-repo` 自动扫描，也不生成 `local-usb.list`；第三方 dllkids 源仍由 `customfeeds.list` 提供，互不覆盖。
+- U 盘 `usb-repo` 自动扫描未启用，不生成 `local-usb.list`；第三方 dllkids 源由 `customfeeds.list` 提供，互不覆盖。
 - kmod 与固件同批产出，换固件后要重下；跨内核版本 vermagic 不匹配会 `invalid module format`。
 
 ## 第三方源（dllkids）
